@@ -3027,6 +3027,7 @@ namespace WebZi.Plataform.Data.Services.Faturamento
                     x.DescricaoObjeto,
                     ClienteId = x.Cliente != null ? (int?)x.Cliente.ClienteId : null,
                     ClienteNome = x.Cliente != null ? x.Cliente.Nome : null,
+                    ClienteFlagEmissaoNotaFiscal = x.Cliente != null ? x.Cliente.FlagEmissaoNotaFiscal : null,
                     ClienteNumeroEndereco = x.Cliente != null ? x.Cliente.NumeroEndereco : null,
                     ClienteComplementoEndereco = x.Cliente != null ? x.Cliente.ComplementoEndereco : null,
                     ClienteTipoLogradouro = x.Cliente != null && x.Cliente.Endereco != null
@@ -3108,7 +3109,8 @@ namespace WebZi.Plataform.Data.Services.Faturamento
                         Logradouro = g.ClienteLogradouro,
                         Bairro = g.ClienteBairro,
                         Municipio = g.ClienteMunicipio,
-                        UF = g.ClienteUF
+                        UF = g.ClienteUF,
+                        FlagEmissaoNotaFiscal = g.ClienteFlagEmissaoNotaFiscal
                     }
                     : null,
                 Deposito = g.DepositoId.HasValue
@@ -3408,7 +3410,7 @@ namespace WebZi.Plataform.Data.Services.Faturamento
                         grvData.Cliente.Bairro,
                         grvData.Cliente.Municipio,
                         grvData.Cliente.UF),
-                    EmitirNota = false
+                    EmitirNota = grvData.Cliente.FlagEmissaoNotaFiscal == "S"
                 };
             }
             else
