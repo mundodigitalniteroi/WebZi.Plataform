@@ -9,7 +9,6 @@ using WebZi.Plataform.Domain.DTO.Banco;
 using WebZi.Plataform.Domain.Models.Faturamento;
 using WebZi.Plataform.Domain.ViewModel.Transalvador.DAT.Gerar;
 using Z.EntityFramework.Plus;
-using static System.Int32;
 
 namespace WebZi.Plataform.Data.Services.Banco.DAT;
 
@@ -67,8 +66,7 @@ public class DATService
             return ResultView;
         }
 
-        var parsed = TryParse(faturamento.ReceitaId, out var receitaId);
-
+        var parsed = int.TryParse(faturamento.ReceitaId, out var receitaId);
         if (!parsed)
         {
             ResultView.Mensagem =
@@ -76,7 +74,6 @@ public class DATService
                     "Erro ao tentar tratar Identificador Sistema Externo.");
             return ResultView;
         }
-
         string? dataVencimento = null;
         if (faturamento.DataVencimento > DateTime.MinValue)
         {
@@ -142,12 +139,8 @@ public class DATService
             return ResultView;
         }
 
-        if (string.IsNullOrWhiteSpace(faturamento.NumeroDocumentoDat))
-        {
-            ResultView.Mensagem =
-                MensagemViewHelper.SetBadRequest("O faturamento não possui número de DAT emitido para consulta.");
-            return ResultView;
-        }
+        if (string.IsNullOrEmpty(faturamento.NumeroDocumentoDat))
+            return await GerarAsync(faturamentoId, ct); ;
 
         var result = await _provider.GetRequiredService<TransalvadorService>()
             .EmitirSegundaViaAsync(faturamento.NumeroDocumentoDat, ct);

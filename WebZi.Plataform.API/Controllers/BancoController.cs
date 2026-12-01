@@ -245,6 +245,20 @@ namespace WebZi.Plataform.API.Controllers
         }
 
 
+        /// <summary>
+        /// Gera um novo Documento de Arrecadação da Transalvador (DAT) para o faturamento informado.
+        /// </summary>
+        /// <remarks>
+        /// Regras:
+        /// - Valida se o faturamento existe e não está cancelado (retorna 404 caso contrário).
+        /// - Valida se o veículo possui ID de entrada na Transalvador e se o identificador de receita (Sistema Externo) é válido (retorna 400 caso contrário).
+        /// - Caso a data de vencimento do faturamento seja anterior à data atual, ajusta automaticamente para a data de hoje.
+        /// - Em caso de sucesso, grava o número do documento DAT no faturamento.
+        /// </remarks>
+        /// <param name="identificadorFaturamento">Identificador do faturamento.</param>
+        /// <returns>
+        /// Retorna um <see cref="DATDTO"/> contendo os dados do DAT gerado (número do documento, processo, valores, linha digitável, código de barras, PIX copia e cola, QR Code, URL do PDF e mensagem de status).
+        /// </returns>
         [HttpGet("{identificadorFaturamento}/GerarDAT")]
         public async Task<ActionResult<DATDTO>> GerarDAT(int identificadorFaturamento, CancellationToken ct)
         {
@@ -266,7 +280,20 @@ namespace WebZi.Plataform.API.Controllers
                 return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
             }
         }
-        
+
+        /// <summary>
+        /// Consulta e emite a segunda via do Documento de Arrecadação da Transalvador (DAT) para o faturamento informado.
+        /// </summary>
+        /// <remarks>
+        /// Regras:
+        /// - Valida se o faturamento existe e não está cancelado (retorna 404 caso contrário).
+        /// - Caso o faturamento ainda não possua número de documento DAT registrado no sistema, aciona automaticamente o fluxo de geração de um novo DAT.
+        /// - Caso já possua número de DAT, solicita a emissão da segunda via na API da Transalvador.
+        /// </remarks>
+        /// <param name="identificadorFaturamento">Identificador do faturamento.</param>
+        /// <returns>
+        /// Retorna um <see cref="DATDTO"/> contendo os dados do DAT consultado ou recém-gerado (número do documento, processo, valores, linha digitável, código de barras, PIX copia e cola, QR Code, URL do PDF e mensagem de status).
+        /// </returns>
         [HttpGet("{identificadorFaturamento}/ConsultarDAT")]
         public async Task<ActionResult<DATDTO>> ConsultarDAT(int identificadorFaturamento, CancellationToken ct)
         {

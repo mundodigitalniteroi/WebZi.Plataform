@@ -2876,8 +2876,7 @@ namespace WebZi.Plataform.Data.Services.Faturamento
                         return ResultView;
                     }
 
-                    if (string.IsNullOrWhiteSpace(statusDat.Status) ||
-                        statusDat.Status.Equals("PAGO"))
+                    if (!statusDat.Status.Equals("PAGO") && statusDat.DataPagamento is null)
                     {
                         ResultView.Mensagem =
                             MensagemViewHelper.SetBadRequest("Pagamento ainda não confirmado");
