@@ -18,6 +18,7 @@ namespace WebZi.Plataform.Domain.ViewModel.Atendimento
 
         [Required(ErrorMessage = "Propriedade obrigatória")]
         public int IdentificadorUsuario { get; set; }
+        public string? NumeroAlvaraLiberacao { get; set; }
 
         public string ResponsavelNome { get; set; }
 

@@ -1399,6 +1399,7 @@ namespace WebZi.Plataform.Data.Services.Atendimento
             Atendimento.FormaLiberacaoCNH = AtendimentoInput.FormaLiberacaoCNH;
             Atendimento.FormaLiberacaoCPF = AtendimentoInput.FormaLiberacaoCPF.Replace(".", "").Replace(";", "")
                 .Replace("-", "");
+            Atendimento.Grv.Rfid = !string.IsNullOrEmpty(AtendimentoInput.NumeroAlvaraLiberacao) ? AtendimentoInput.NumeroAlvaraLiberacao : null;
             Atendimento.FormaLiberacaoNome = AtendimentoInput.FormaLiberacaoNome.ToUpperTrim();
             Atendimento.FormaLiberacaoPlaca = AtendimentoInput.FormaLiberacaoPlaca.Replace("-", "").ToUpperTrim();
             if (Atendimento.Grv.Cliente.FlagEmissaoNotaFiscal == "S")

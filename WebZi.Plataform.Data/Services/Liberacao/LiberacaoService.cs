@@ -331,7 +331,7 @@ namespace WebZi.Plataform.Data.Services.Liberacao
                     GuiaPagamentoReboqueEstadia =
                         await new GuiaPagamentoReboqueEstadiaService(_context, _mapper, _httpClientFactory, _provider,
                                 _detranHubOptions)
-                            .GetGuiaPagamentoReboqueEstadiaAsync(FaturamentoId.Value, UsuarioId, true);
+                            .ConsultarGuiaPagamentoReboqueEstadiaAsync(FaturamentoId.Value, UsuarioId);
                 }
                 catch
                 {
