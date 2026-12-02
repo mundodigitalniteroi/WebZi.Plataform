@@ -1,6 +1,6 @@
-namespace WebZi.Plataform.Domain.Models.Leilao;
+namespace WebZi.Plataform.Domain.View.Leilao;
 
-public class ViewLeilaoArremanteteModel
+public class ViewLeilaoArrematanteModel
 {
     public int IdGrv { get; set; }
 

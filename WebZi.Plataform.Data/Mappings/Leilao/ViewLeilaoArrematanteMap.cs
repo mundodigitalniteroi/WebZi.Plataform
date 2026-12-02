@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using WebZi.Plataform.Domain.Models.Leilao;
+using WebZi.Plataform.Domain.View.Leilao;
 
 namespace WebZi.Plataform.Data.Mappings.Leilao;
 
-public class ViewLeilaoArrematanteMap : IEntityTypeConfiguration<ViewLeilaoArremanteteModel>
+public class ViewLeilaoArrematanteMap : IEntityTypeConfiguration<ViewLeilaoArrematanteModel>
 {
-    public void Configure(EntityTypeBuilder<ViewLeilaoArremanteteModel> builder)
+    public void Configure(EntityTypeBuilder<ViewLeilaoArrematanteModel> builder)
     {
         builder
             .ToView("vw_dep_leilao_arrematante", "dbo")

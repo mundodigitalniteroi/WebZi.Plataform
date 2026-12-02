@@ -2,7 +2,7 @@
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using WebZi.Plataform.Domain.Models.Leilao;
 
-namespace WebZi.Plataform.Data.Mappings.LeilaoLote
+namespace WebZi.Plataform.Data.Mappings.Leilao
 {
     public class LeilaoLoteMap : IEntityTypeConfiguration<LeilaoLoteModel>
     {

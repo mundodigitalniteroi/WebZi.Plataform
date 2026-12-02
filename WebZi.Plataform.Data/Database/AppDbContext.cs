@@ -37,6 +37,7 @@ using WebZi.Plataform.Domain.Models.Vistoria;
 using WebZi.Plataform.Domain.Models.WebServices.Boleto;
 using WebZi.Plataform.Domain.Models.WebServices.DetranRio;
 using WebZi.Plataform.Domain.Models.WebServices.Rio;
+using WebZi.Plataform.Domain.View.Leilao;
 using WebZi.Plataform.Domain.Views.Faturamento;
 using WebZi.Plataform.Domain.Views.Localizacao;
 using WebZi.Plataform.Domain.Views.Report;
@@ -370,9 +371,10 @@ namespace WebZi.Plataform.Data.Database
 
         public DbSet<ArrematantesModel> Arrematantes { get; set; }
 
-        public DbSet<ViewLeilaoArremanteteModel> LeilaoArrematante { get; set; }
+        public DbSet<ViewLeilaoArrematanteModel> ViewLeilaoArrematante { get; set; }
 
         public DbSet<ViewLiberacaoLeilaoModel> ViewLiberacaoLeilao { get; set; }
+        public DbSet<LeilaoLotesArrematantesModel> LeilaoLotesArrematantes { get; set; }
 
         #endregion
 

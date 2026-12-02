@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using WebZi.Plataform.Domain.Models.Leilao;
+using WebZi.Plataform.Domain.View.Leilao;
 
 namespace WebZi.Plataform.Data.Mappings.Leilao;
 

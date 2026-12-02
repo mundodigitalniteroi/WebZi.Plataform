@@ -164,7 +164,7 @@ namespace WebZi.Plataform.Data.Services.Faturamento
         }
 
         private static DateTime CalcularDataVencimento(CalculoFaturamentoParametroModel ParametrosCalculoFaturamento,
-            CalculoDiariasModel CalculoDiarias, DateTime? dataFinal = null)
+            CalculoDiariasModel CalculoDiarias, DateTime? dataFinal = null, bool adicionalDiaVencimento = false)
         {
             if (!dataFinal.HasValue)
             {
@@ -173,7 +173,7 @@ namespace WebZi.Plataform.Data.Services.Faturamento
 
             DateTime dataVencimento = dataFinal.Value;
 
-            dataVencimento = dataVencimento.SetTime(23, 59, 59);
+            dataVencimento = adicionalDiaVencimento ? dataVencimento.SetTime(23, 59, 59) : DateTime.Today;
 
             // Se for pra cobrar por dias corridos, não é preciso verificar dias não úteis
             if (CalculoDiarias.FlagCobrarDiariasDiasCorridos)
@@ -1127,6 +1127,14 @@ namespace WebZi.Plataform.Data.Services.Faturamento
 
             FaturamentoModel Faturamento = new();
 
+            var FaturamentoRegra = await _context.FaturamentoRegra
+                                            .Include(x => x.FaturamentoRegraTipo)
+                                            .Where(x => x.ClienteId == ParametrosCalculoFaturamento.ClienteDeposito.ClienteId
+                                                        && x.DepositoId == ParametrosCalculoFaturamento.ClienteDeposito.DepositoId
+                                                        && x.FaturamentoRegraTipo.Codigo == FaturamentoRegraTipoEnum.QuantidadeDiasSomarDataVencimentoBoleto)
+                                            .AsNoTracking()
+                                            .AnyAsync(ct);
+
             if (!ParametrosCalculoFaturamento.FaturarSemGrv)
             {
                 Faturamento = new()
@@ -1155,7 +1163,7 @@ namespace WebZi.Plataform.Data.Services.Faturamento
                     DataVencimento = CalcularDataVencimento(ParametrosCalculoFaturamento, CalculoDiarias,
                         ParametrosCalculoFaturamento.FlagPermissaoDataRetroativaFaturamento
                             ? ParametrosCalculoFaturamento.DataHoraPorDeposito
-                            : ParametrosCalculoFaturamento.DataHoraFinalParaCalculo),
+                            : ParametrosCalculoFaturamento.DataHoraFinalParaCalculo, FaturamentoRegra),
 
                     DataCadastro = ParametrosCalculoFaturamento.DataHoraPorDeposito,
 
@@ -2876,12 +2884,12 @@ namespace WebZi.Plataform.Data.Services.Faturamento
                         return ResultView;
                     }
 
-                    if (!statusDat.Status.Equals("PAGO") && statusDat.DataPagamento is null)
-                    {
-                        ResultView.Mensagem =
-                            MensagemViewHelper.SetBadRequest("Pagamento ainda não confirmado");
-                        return ResultView;
-                    }
+                    //if (!statusDat.Status.Equals("PAGO") && statusDat.DataPagamento is null)
+                    //{
+                    //    ResultView.Mensagem =
+                    //        MensagemViewHelper.SetBadRequest("Pagamento ainda não confirmado");
+                    //    return ResultView;
+                    //}
                 }
 
                 //Atualização do faturamento

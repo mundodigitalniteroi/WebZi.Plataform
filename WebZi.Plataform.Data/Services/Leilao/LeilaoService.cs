@@ -12,6 +12,7 @@ using WebZi.Plataform.CrossCutting.Veiculo;
 using WebZi.Plataform.CrossCutting.Web;
 using WebZi.Plataform.Data.Database;
 using WebZi.Plataform.Data.Helper;
+using WebZi.Plataform.Data.Mappings.Nfe;
 using WebZi.Plataform.Data.Services.Atendimento;
 using WebZi.Plataform.Data.Services.Cliente;
 using WebZi.Plataform.Data.Services.Deposito;
@@ -29,6 +30,7 @@ using WebZi.Plataform.Domain.Models.GRV;
 using WebZi.Plataform.Domain.Models.Leilao;
 using WebZi.Plataform.Domain.Options;
 using WebZi.Plataform.Domain.Services.GRV;
+using WebZi.Plataform.Domain.View.Leilao;
 using WebZi.Plataform.Domain.ViewModel.Leilao;
 using WebZi.Plataform.Domain.ViewModel.Liberacao;
 using WebZi.Plataform.Domain.Views.Usuario;
@@ -328,17 +330,48 @@ namespace WebZi.Plataform.Data.Services.Leilao
 
             if (grv.Arrematante != null)
             {
-                resultView.Arrematante = MapArrematante(grv.Arrematante);
+                resultView.Arrematante = MapArrematante(grv.Arrematante, null);
             }
             else
             {
-                var leilaoArrematante = await _context.LeilaoArrematante
+                var leilaoArrematante = await _context.LeilaoLotesArrematantes
+                    .Where(x => x.GrvId == identificadorProcesso)
+                    .Select(x => new LeilaoLotesArrematantesModel
+                    {
+                        NomeArrematante = x.NomeArrematante,
+                        Cpf = x.Cpf,
+                        Cnpj = x.Cnpj,
+                        Fone1 = x.Fone1,
+                        Email = x.Email,
+                        Logradouro = x.Logradouro,
+                        Numero = x.Numero,
+                        Complemento = x.Complemento,
+                        Bairro = x.Bairro,
+                        Cidade = x.Cidade,
+                        Estado = x.Estado,
+                        Cep = x.Cep,
+                        DataHoraCadastro = x.DataHoraCadastro,
+                        Leilao = x.Leilao,
+                        Lote = x.Lote,
+                        Arrematacao = x.Arrematacao,
+                        TaxaAdministrativa = x.TaxaAdministrativa,
+                        OutrasTaxas = x.OutrasTaxas,
+                        Comissao = x.Comissao,
+                        ValorTotal = x.ValorTotal,
+                        LoteModel = new LeilaoLoteModel
+                        {
+                            Leilao = new LeilaoModel
+                            {
+                                DataLeilao = x.LoteModel.Leilao.DataLeilao,
+                            },
+                        }
+                    })
                     .AsNoTracking()
-                    .FirstOrDefaultAsync(x => x.IdGrv == identificadorProcesso, ct);
+                    .FirstOrDefaultAsync(ct);
 
                 if (leilaoArrematante != null)
                 {
-                    resultView.Arrematante = MapArrematante(leilaoArrematante);
+                    resultView.Arrematante = MapArrematante(null,leilaoArrematante);
                 }
             }
 
@@ -404,36 +437,78 @@ namespace WebZi.Plataform.Data.Services.Leilao
             DepositoTelefone = grv.Deposito?.TelefoneMob
         };
 
-        private static ArrematanteDadosDTO MapArrematante(ArrematantesModel a) => new()
+        private static ArrematanteDadosDTO MapArrematante(ArrematantesModel? a, LeilaoLotesArrematantesModel? b)
         {
-            IdentificadorArrematante = a.ArrematanteId,
-            Nome = a.Nome,
-            CpfCnpj = a.CpfCnpj,
-            TelefoneFixo = null,
-            TelefoneCelular = a.TelefoneCelular,
-            Email = a.Email,
-            Logradouro = a.Logradouro,
-            Numero = a.Numero,
-            Complemento = a.Complemento,
-            Bairro = a.Bairro,
-            Cidade = a.Cidade,
-            Estado = a.Estado,
-            Cep = a.Cep,
-            DataCadastro = a.DataCadastro,
-            Leilao = new ArrematanteLeilaoDTO
+            if(a is not null)
             {
-                NomeLeilao = a.NomeLeilao,
-                NumeroLote = a.NumeroLote,
-                ValorArrematacao = a.ValorArrematacao,
-                ValorTaxaAdministrativa = a.ValorTaxaAdministrativa,
-                ValorOutrasTaxas = a.ValorOutrasTaxas,
-                ValorComissao = a.ValorComissao,
-                ValorTotal = a.ValorTotal,
-                DataLeilao = a.DataLeilao
+                return new ArrematanteDadosDTO
+                {
+                    IdentificadorArrematante = a.ArrematanteId,
+                    Nome = a.Nome,
+                    CpfCnpj = a.CpfCnpj,
+                    TelefoneFixo = null,
+                    TelefoneCelular = a.TelefoneCelular,
+                    Email = a.Email,
+                    Logradouro = a.Logradouro,
+                    Numero = a.Numero,
+                    Complemento = a.Complemento,
+                    Bairro = a.Bairro,
+                    Cidade = a.Cidade,
+                    Estado = a.Estado,
+                    Cep = a.Cep,
+                    DataCadastro = a.DataCadastro,
+                    Leilao = new ArrematanteLeilaoDTO
+                    {
+                        NomeLeilao = a.NomeLeilao,
+                        NumeroLote = a.NumeroLote,
+                        ValorArrematacao = a.ValorArrematacao,
+                        ValorTaxaAdministrativa = a.ValorTaxaAdministrativa,
+                        ValorOutrasTaxas = a.ValorOutrasTaxas,
+                        ValorComissao = a.ValorComissao,
+                        ValorTotal = a.ValorTotal,
+                        DataLeilao = a.DataLeilao
+                    }
+                };
             }
-        };
+            else
+            {
+                return new ArrematanteDadosDTO
+                {
+                    Nome = b.NomeArrematante,
+                    CpfCnpj = string.IsNullOrEmpty(b.Cpf) ? b.Cnpj : b.Cpf,
+                    TelefoneCelular = b.Fone1,
+                    Email = b.Email,
+                    Logradouro = b.Logradouro,
+                    Numero = b.Numero,
+                    Complemento = b.Complemento,
+                    Bairro = b.Bairro,
+                    Cidade = b.Cidade,
+                    Estado = b.Estado,
+                    Cep = b.Cep,
+                    DataCadastro = b.DataHoraCadastro,
+                    Leilao = new ArrematanteLeilaoDTO
+                    {
+                        NomeLeilao = b.Leilao,
+                        NumeroLote = b.Lote,
+                        ValorArrematacao = b.Arrematacao,
+                        ValorTaxaAdministrativa = b.TaxaAdministrativa,
+                        ValorOutrasTaxas = b.OutrasTaxas,
+                        ValorComissao = b.Comissao,
+                        ValorTotal = b.ValorTotal,
+                        DataLeilao = DateTime.TryParse(
+                            b.LoteModel?.Leilao?.DataLeilao,
+                            CultureInfo.GetCultureInfo("pt-BR"),
+                            DateTimeStyles.None,
+                            out var dataLeilao)
+                            ? dataLeilao
+                            : null
+                        }
+                };
+            }
+            
+        }
 
-        private static ArrematanteDadosDTO MapArrematante(ViewLeilaoArremanteteModel a) => new()
+        private static ArrematanteDadosDTO MapArrematante(ViewLeilaoArrematanteModel a) => new()
         {
             Nome = a.ArrematanteNomeArrematante,
             CpfCnpj = a.ArrematanteCpfCnpj,

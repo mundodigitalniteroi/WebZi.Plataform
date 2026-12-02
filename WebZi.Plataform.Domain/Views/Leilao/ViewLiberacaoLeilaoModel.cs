@@ -1,4 +1,4 @@
-namespace WebZi.Plataform.Domain.Models.Leilao;
+namespace WebZi.Plataform.Domain.View.Leilao;
 
 public class ViewLiberacaoLeilaoModel
 {
