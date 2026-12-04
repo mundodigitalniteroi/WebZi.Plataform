@@ -25,6 +25,7 @@ using WebZi.Plataform.Data.Services.Faturamento;
 using WebZi.Plataform.Data.Services.LiberacaoEspecial;
 using WebZi.Plataform.Data.Services.Localizacao;
 using WebZi.Plataform.Data.Services.Report;
+using WebZi.Plataform.Data.Services.Sistema;
 using WebZi.Plataform.Data.Services.Transalvador;
 using WebZi.Plataform.Data.Services.WebServices;
 using WebZi.Plataform.Domain.DTO.Faturamento.Simulacao;
@@ -38,6 +39,7 @@ using WebZi.Plataform.Domain.DTO.WebServices.DetranRio;
 using WebZi.Plataform.Domain.Enums;
 using WebZi.Plataform.Domain.Models.Atendimento;
 using WebZi.Plataform.Domain.Models.Cliente;
+using WebZi.Plataform.Domain.Models.Condutor;
 using WebZi.Plataform.Domain.Models.Faturamento;
 using WebZi.Plataform.Domain.Models.GRV;
 using WebZi.Plataform.Domain.Models.Liberacao;
@@ -47,6 +49,7 @@ using WebZi.Plataform.Domain.Models.WebServices.DetranAlagoas.ConsultaVeiculoApr
 using WebZi.Plataform.Domain.Options;
 using WebZi.Plataform.Domain.Services.GRV;
 using WebZi.Plataform.Domain.ViewModel.Atendimento;
+using WebZi.Plataform.Domain.ViewModel.GGV;
 using WebZi.Plataform.Domain.ViewModel.Liberacao;
 using WebZi.Plataform.Domain.ViewModel.Transalvador.Liberacao;
 using WebZi.Plataform.Domain.Views.Faturamento;
@@ -1399,320 +1402,401 @@ namespace WebZi.Plataform.Data.Services.Liberacao
 
         public async Task<MensagemDTO> EntregaAsync(EntregaParameters Parameters, CancellationToken ct)
         {
-            MensagemDTO ResultView = new GrvService(_context)
-                .ValidateInputGrv(Parameters.IdentificadorProcesso, Parameters.IdentificadorUsuario);
-
-            List<string> Erros = new List<string>();
-            if (Parameters.IdentificadorTipoLiberacao == 1)
-            {
-                if (Parameters.FormaLiberacao is null)
-                    Erros.Add("Forma de Liberação precisa ser preenchida");
-                if (!string.IsNullOrWhiteSpace(Parameters.FormaLiberacao.FormaLiberacaoPlaca) &&
-                    !Parameters.FormaLiberacao.FormaLiberacaoPlaca.IsPlaca())
-                    Erros.Add("Placa inválida");
-                if (string.Equals(Parameters.FlagObjeto, "N") &&
-                    !string.IsNullOrWhiteSpace(Parameters.FormaLiberacao.FormaLiberacaoCnh) &&
-                    !Parameters.FormaLiberacao.FormaLiberacaoCnh.IsCNH())
-                    Erros.Add("CNH inválido");
-                if (!string.IsNullOrWhiteSpace(Parameters.FormaLiberacao.FormaLiberacaoCpf) &&
-                    !Parameters.FormaLiberacao.FormaLiberacaoCpf.IsCPF())
-                    Erros.Add("CPF inválido");
-            }
-
-            if (Parameters.IdentificadorTipoLiberacao == 2)
-            {
-                if (Parameters.LiberacaoEspecial is null)
-                    Erros.Add("Liberação Especial precisa ser preenchida");
-            }
-
-            if (ResultView.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
-                Erros.Add("Grv incorreto");
-
-            if (Erros.Count > 0)
-            {
-                ResultView = MensagemViewHelper.SetBadRequest(Erros);
-                return ResultView;
-            }
-
-
-            TipoLiberacaoModel TipoLiberacao = await _context
-                .TipoLiberacao
-                .AsNoTracking()
-                .FirstOrDefaultAsync(x => x.TipoLiberacaoId == Parameters.IdentificadorTipoLiberacao,
-                    cancellationToken: ct);
-
-
-            if (Parameters.IdentificadorTipoLiberacao <= 0)
-                return MensagemViewHelper.SetBadRequest("Precisa ter um tipo de liberação");
-
-            if (TipoLiberacao is null)
-                return MensagemViewHelper.SetBadRequest("Não existe esse tipo de liberação");
-
-            var atendimento = await _context.Atendimento
-                .AsTracking()
-                .Where(x => x.GrvId == Parameters.IdentificadorProcesso)
-                .Select(x => new
-                {
-                    SaidaParaReparo = x.SaidaParaReparo != null
-                        ? new AtendimentoSaidaParaReparoModel
-                        {
-                            Id = x.SaidaParaReparo.Id,
-                            DataPrevisaoRetorno = x.SaidaParaReparo.DataPrevisaoRetorno,
-                            DataRetorno = x.SaidaParaReparo.DataRetorno
-                        }
-                        : null,
-                    Grv = new GrvModel
-                    {
-                        GrvId = x.Grv.GrvId,
-                        ClienteId = x.Grv.ClienteId,
-                        DepositoId = x.Grv.DepositoId,
-                        StatusOperacaoId = x.Grv.StatusOperacaoId,
-                        IdEntradaTransalvador = x.Grv.IdEntradaTransalvador,
-                        StatusOperacao = new StatusOperacaoModel
-                        {
-                            StatusOperacaoId = x.Grv.StatusOperacao.StatusOperacaoId,
-                            Descricao = x.Grv.StatusOperacao.Descricao
-                        },
-                        Cliente = new ClienteModel
-                        {
-                            FlagUsaAlvaraDeLiberacao = x.Grv.Cliente.FlagUsaAlvaraDeLiberacao
-                        }
-                    },
-                    Faturamentos = x.ListagemFaturamento
-                        .Where(f => f.Status != "C")
-                        .OrderByDescending(f => f.DataCadastro)
-                        .Select(f => new FaturamentoModel
-                        {
-                            FaturamentoId = f.FaturamentoId,
-                            Status = f.Status,
-                            DataCadastro = f.DataCadastro,
-                            DataPrazoRetiradaVeiculo = f.DataPrazoRetiradaVeiculo,
-                            ValorFaturado = f.ValorFaturado,
-                            ListagemFaturamentoComposicao = f.ListagemFaturamentoComposicao.Select(c =>
-                                new FaturamentoComposicaoModel
-                                {
-                                    ValorComposicao = c.ValorComposicao,
-                                    ValorDesconto = c.ValorDesconto,
-                                    QuantidadeComposicao = c.QuantidadeComposicao,
-                                    TipoComposicao = c.TipoComposicao,
-                                    FaturamentoServicoTipoVeiculo = new FaturamentoServicoTipoVeiculoModel
-                                    {
-                                        FaturamentoServicoAssociado = new FaturamentoServicoAssociadoModel
-                                        {
-                                            FaturamentoServicoTipoId = c.FaturamentoServicoTipoVeiculo
-                                                .FaturamentoServicoAssociado.FaturamentoServicoTipoId
-                                        }
-                                    }
-                                }).ToList()
-                        }).ToList()
-                })
-                .FirstOrDefaultAsync(cancellationToken: ct);
-
-            var Grv = atendimento?.Grv;
-            if (Grv is null)
-                return MensagemViewHelper.SetNotFound("Processo não encontrado");
-
-            if (Grv.Cliente.FlagUsaAlvaraDeLiberacao == "S" &&
-                string.IsNullOrWhiteSpace(Parameters.NumeroAlvaraLiberacao))
-                return MensagemViewHelper.SetBadRequest(
-                    $"É Necessario passar Número do Alvará de Liberação. ");
-
-            var permitirEmissao = await _context.FaturamentoRegra
-                .AnyAsync(x =>
-                    x.ClienteId == Grv.ClienteId && x.DepositoId == Grv.DepositoId &&
-                    x.FaturamentoRegraTipoId == 11, cancellationToken: ct);
-
-            if (Parameters.IdentificadorTipoLiberacao == 3)
-            {
-                if (Grv.StatusOperacao.StatusOperacaoId != "3" && Grv.StatusOperacao.StatusOperacaoId != "6" &&
-                    Grv.StatusOperacao.StatusOperacaoId != "2")
-                {
-                    return MensagemViewHelper.SetBadRequest(
-                        $"O Status atual deste Processo não permite o cadastro da Entrega de Leilão. " +
-                        $"Descrição do Status atual: {Grv.StatusOperacao.Descricao.ToUpper()}");
-                }
-            }
-            else
-            {
-                if (Grv.StatusOperacao.StatusOperacaoId != "T" && Grv.StatusOperacao.StatusOperacaoId != "U" &&
-                    Grv.StatusOperacao.StatusOperacaoId != "R")
-                {
-                    return MensagemViewHelper.SetBadRequest(
-                        $"O Status atual deste Processo não permite o cadastro da Entrega. " +
-                        $"Descrição do Status atual: {Grv.StatusOperacao.Descricao.ToUpper()}");
-                }
-            }
-
-            List<FaturamentoModel> Faturamentos = atendimento?.Faturamentos;
-
-            FaturamentoModel UltimoFaturamento = Faturamentos?.FirstOrDefault();
-
-            if (Parameters.IdentificadorTipoLiberacao != 3)
-            {
-                if (Faturamentos == null || !Faturamentos.Any())
-                {
-                    return MensagemViewHelper.SetNotFound(MensagemPadraoEnum.NaoEncontradoFaturamento);
-                }
-
-                if (Faturamentos.Exists(x => x.Status == "N"))
-                {
-                    return MensagemViewHelper.SetBadRequest("Este Processo possui uma Fatura não paga");
-                }
-
-                DateTime DataHoraPorDeposito = new DepositoService(_context)
-                    .GetDataHoraPorDeposito(Grv.DepositoId);
-
-                if (UltimoFaturamento?.DataPrazoRetiradaVeiculo.HasValue == true &&
-                    UltimoFaturamento.DataPrazoRetiradaVeiculo.Value.Date < DataHoraPorDeposito.Date)
-                {
-                    UltimoFaturamento.DataPrazoRetiradaVeiculo = DataHoraPorDeposito.Date;
-                }
-            }
-
-            LiberacaoModel Liberacao = new()
-            {
-                TipoLiberacaoId = Parameters.IdentificadorTipoLiberacao,
-
-                UsuarioCadastroId = Parameters.IdentificadorUsuario
-            };
-
-
-            await using IDbContextTransaction transaction = await _context.Database.BeginTransactionAsync(ct);
+            GrvModel Grv = null;
             try
             {
-                await _context.Liberacao.AddAsync(Liberacao, ct);
+                MensagemDTO ResultView = new GrvService(_context)
+                    .ValidateInputGrv(Parameters.IdentificadorProcesso, Parameters.IdentificadorUsuario);
 
-                await _context.SaveChangesAsync(ct);
-
-
-                if (atendimento.SaidaParaReparo is not null)
+                List<string> Erros = new List<string>();
+                if (Parameters.IdentificadorTipoLiberacao == 1)
                 {
-                    var saidaReparo = await _context.SaidaReparo
-                        .AsTracking()
-                        .FirstOrDefaultAsync(x => x.Id == atendimento.SaidaParaReparo.Id, cancellationToken: ct);
+                    if (Parameters.FormaLiberacao is null)
+                        Erros.Add("Forma de Liberação precisa ser preenchida");
+                    if (!string.IsNullOrWhiteSpace(Parameters.FormaLiberacao.FormaLiberacaoPlaca) &&
+                        !Parameters.FormaLiberacao.FormaLiberacaoPlaca.IsPlaca())
+                        Erros.Add("Placa inválida");
+                    if (string.Equals(Parameters.FlagObjeto, "N") &&
+                        !string.IsNullOrWhiteSpace(Parameters.FormaLiberacao.FormaLiberacaoCnh) &&
+                        !Parameters.FormaLiberacao.FormaLiberacaoCnh.IsCNH())
+                        Erros.Add("CNH inválido");
+                    if (!string.IsNullOrWhiteSpace(Parameters.FormaLiberacao.FormaLiberacaoCpf) &&
+                        !Parameters.FormaLiberacao.FormaLiberacaoCpf.IsCPF())
+                        Erros.Add("CPF inválido");
+                }
+
+                if (Parameters.IdentificadorTipoLiberacao == 2)
+                {
+                    if (Parameters.LiberacaoEspecial is null)
+                        Erros.Add("Liberação Especial precisa ser preenchida");
+                }
+
+                if (ResultView.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
+                    Erros.Add("Grv incorreto");
+
+                if (Erros.Count > 0)
+                {
+                    ResultView = MensagemViewHelper.SetBadRequest(Erros);
+                    return ResultView;
+                }
+
+
+                TipoLiberacaoModel TipoLiberacao = await _context
+                    .TipoLiberacao
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(x => x.TipoLiberacaoId == Parameters.IdentificadorTipoLiberacao,
+                        cancellationToken: ct);
+
+
+                if (Parameters.IdentificadorTipoLiberacao <= 0)
+                    return MensagemViewHelper.SetBadRequest("Precisa ter um tipo de liberação");
+
+                if (TipoLiberacao is null)
+                    return MensagemViewHelper.SetBadRequest("Não existe esse tipo de liberação");
+
+                var atendimento = await _context.Atendimento
+                    .AsTracking()
+                    .Where(x => x.GrvId == Parameters.IdentificadorProcesso)
+                    .Select(x => new
+                    {
+                        SaidaParaReparo = x.SaidaParaReparo != null
+                            ? new AtendimentoSaidaParaReparoModel
+                            {
+                                Id = x.SaidaParaReparo.Id,
+                                DataPrevisaoRetorno = x.SaidaParaReparo.DataPrevisaoRetorno,
+                                DataRetorno = x.SaidaParaReparo.DataRetorno
+                            }
+                            : null,
+                        Grv = new GrvModel
+                        {
+                            GrvId = x.Grv.GrvId,
+                            ClienteId = x.Grv.ClienteId,
+                            DepositoId = x.Grv.DepositoId,
+                            StatusOperacaoId = x.Grv.StatusOperacaoId,
+                            IdEntradaTransalvador = x.Grv.IdEntradaTransalvador,
+                            StatusOperacao = new StatusOperacaoModel
+                            {
+                                StatusOperacaoId = x.Grv.StatusOperacao.StatusOperacaoId,
+                                Descricao = x.Grv.StatusOperacao.Descricao
+                            },
+                            Cliente = new ClienteModel
+                            {
+                                FlagUsaAlvaraDeLiberacao = x.Grv.Cliente.FlagUsaAlvaraDeLiberacao
+                            }
+                        },
+                        Faturamentos = x.ListagemFaturamento
+                            .Where(f => f.Status != "C")
+                            .OrderByDescending(f => f.DataCadastro)
+                            .Select(f => new FaturamentoModel
+                            {
+                                FaturamentoId = f.FaturamentoId,
+                                Status = f.Status,
+                                DataCadastro = f.DataCadastro,
+                                DataPrazoRetiradaVeiculo = f.DataPrazoRetiradaVeiculo,
+                                ValorFaturado = f.ValorFaturado,
+                                ValorPagamento = f.ValorPagamento,
+                                ListagemFaturamentoComposicao = f.ListagemFaturamentoComposicao.Select(c =>
+                                    new FaturamentoComposicaoModel
+                                    {
+                                        ValorComposicao = c.ValorComposicao,
+                                        ValorDesconto = c.ValorDesconto,
+                                        QuantidadeComposicao = c.QuantidadeComposicao,
+                                        TipoComposicao = c.TipoComposicao,
+                                        FaturamentoServicoTipoVeiculo = new FaturamentoServicoTipoVeiculoModel
+                                        {
+                                            FaturamentoServicoAssociado = new FaturamentoServicoAssociadoModel
+                                            {
+                                                FaturamentoServicoTipoId = c.FaturamentoServicoTipoVeiculo
+                                                    .FaturamentoServicoAssociado.FaturamentoServicoTipoId
+                                            }
+                                        }
+                                    }).ToList()
+                            }).ToList()
+                    })
+                    .FirstOrDefaultAsync(cancellationToken: ct);
+
+                Grv = atendimento?.Grv;
+                if (Grv is null)
+                    return MensagemViewHelper.SetNotFound("Processo não encontrado");
+
+                if (Grv.Cliente.FlagUsaAlvaraDeLiberacao == "S" &&
+                    string.IsNullOrWhiteSpace(Parameters.NumeroAlvaraLiberacao))
+                    return MensagemViewHelper.SetBadRequest(
+                        $"É Necessario passar Número do Alvará de Liberação. ");
+
+                var permitirEmissao = await _context.FaturamentoRegra
+                    .AnyAsync(x =>
+                        x.ClienteId == Grv.ClienteId && x.DepositoId == Grv.DepositoId &&
+                        x.FaturamentoRegraTipoId == 11, cancellationToken: ct);
+
+                if (Parameters.IdentificadorTipoLiberacao == 3)
+                {
+                    if (Grv.StatusOperacao.StatusOperacaoId != "3" && Grv.StatusOperacao.StatusOperacaoId != "6" &&
+                        Grv.StatusOperacao.StatusOperacaoId != "2")
+                    {
+                        return MensagemViewHelper.SetBadRequest(
+                            $"O Status atual deste Processo não permite o cadastro da Entrega de Leilão. " +
+                            $"Descrição do Status atual: {Grv.StatusOperacao.Descricao.ToUpper()}");
+                    }
+                }
+                else
+                {
+                    if (Grv.StatusOperacao.StatusOperacaoId != "T" && Grv.StatusOperacao.StatusOperacaoId != "U" &&
+                        Grv.StatusOperacao.StatusOperacaoId != "R")
+                    {
+                        return MensagemViewHelper.SetBadRequest(
+                            $"O Status atual deste Processo não permite o cadastro da Entrega. " +
+                            $"Descrição do Status atual: {Grv.StatusOperacao.Descricao.ToUpper()}");
+                    }
+                }
+
+                List<FaturamentoModel> Faturamentos = atendimento?.Faturamentos;
+
+                FaturamentoModel UltimoFaturamento = Faturamentos?.FirstOrDefault();
+
+                if (Parameters.IdentificadorTipoLiberacao != 3)
+                {
+                    if (Faturamentos == null || !Faturamentos.Any())
+                    {
+                        return MensagemViewHelper.SetNotFound(MensagemPadraoEnum.NaoEncontradoFaturamento);
+                    }
+
+                    if (Faturamentos.Exists(x => x.Status == "N"))
+                    {
+                        return MensagemViewHelper.SetBadRequest("Este Processo possui uma Fatura não paga");
+                    }
+
+                    DateTime DataHoraPorDeposito = new DepositoService(_context)
+                        .GetDataHoraPorDeposito(Grv.DepositoId);
 
                     if (UltimoFaturamento?.DataPrazoRetiradaVeiculo.HasValue == true &&
-                        UltimoFaturamento.DataPrazoRetiradaVeiculo.Value < saidaReparo.DataPrevisaoRetorno)
+                        UltimoFaturamento.DataPrazoRetiradaVeiculo.Value.Date < DataHoraPorDeposito.Date)
                     {
-                        UltimoFaturamento.DataPrazoRetiradaVeiculo = saidaReparo.DataPrevisaoRetorno;
-
-                        await _context.Faturamento
-                            .Where(x => x.FaturamentoId == UltimoFaturamento.FaturamentoId)
-                            .UpdateAsync(x => new FaturamentoModel
-                            {
-                                DataPrazoRetiradaVeiculo = saidaReparo.DataPrevisaoRetorno,
-                                UsuarioAlteracaoId = Parameters.IdentificadorUsuario,
-                                DataAlteracao = DateTime.Now
-                            }, cancellationToken: ct);
+                        UltimoFaturamento.DataPrazoRetiradaVeiculo = DataHoraPorDeposito.Date;
                     }
                 }
 
-                if (Grv.Cliente.FlagUsaAlvaraDeLiberacao == "S")
+                LiberacaoModel Liberacao = new()
                 {
-                    await _context.Grv
-                        .Where(x => x.GrvId == Grv.GrvId)
-                        .UpdateAsync(x => new GrvModel
+                    TipoLiberacaoId = Parameters.IdentificadorTipoLiberacao,
+
+                    UsuarioCadastroId = Parameters.IdentificadorUsuario
+                };
+
+
+                List<CondutorEquipamentoOpcionalModel> equipamentosOpcionais = null;
+
+                if (Parameters.ListagemEquipamentoOpcional != null &&
+                    Parameters.ListagemEquipamentoOpcional.Count > 0)
+                {
+                    equipamentosOpcionais = new List<CondutorEquipamentoOpcionalModel>();
+
+                    foreach (EquipamentoOpcionalParameters item in Parameters.ListagemEquipamentoOpcional)
+                    {
+                        CondutorEquipamentoOpcionalModel condutorEquipamentoOpcional = new()
                         {
-                            Rfid = Parameters.NumeroAlvaraLiberacao,
-                            UsuarioAlteracaoId = Parameters.IdentificadorUsuario,
-                            DataAlteracao = DateTime.Now
-                        }, cancellationToken: ct);
+                            GrvId = Grv.GrvId,
+                            EquipamentoOpcionalId = item.IdentificadorEquipamentoOpcional,
+                            FlagPossuiEquipamento = item.FlagPossuiEquipamento,
+                            UsuarioCadastroId = Parameters.IdentificadorUsuario,
+                            DataCadastro = DateTime.Now
+                        };
+
+                        if (item.FlagPossuiEquipamento == "S")
+                        {
+                            condutorEquipamentoOpcional.FlagEquipamentoAvariado = item.FlagEquipamentoAvariado;
+                            condutorEquipamentoOpcional.CodigoAvaria = item.IdentificadorTipoAvaria;
+                        }
+
+                        equipamentosOpcionais.Add(condutorEquipamentoOpcional);
+                    }
                 }
 
-                if (Grv.ClienteId == ClienteTransalvadorId && Grv.IdEntradaTransalvador.HasValue)
+
+                await using IDbContextTransaction transaction = await _context.Database.BeginTransactionAsync(ct);
+                try
                 {
-                    var composicoes = UltimoFaturamento?.ListagemFaturamentoComposicao;
+                    await _context.Liberacao.AddAsync(Liberacao, ct);
 
-                    decimal valorDiaria = (decimal)composicoes?
-                        .Where(x => x.FaturamentoServicoTipoVeiculo?.FaturamentoServicoAssociado
-                                        ?.FaturamentoServicoTipoId == 1
-                                    || x.TipoComposicao == TipoCobrancaFaturamentoEnum.Diárias)
-                        .Sum(x => x.ValorComposicao);
+                    if (equipamentosOpcionais != null && equipamentosOpcionais.Count > 0)
+                        await _context.CondutorEquipamentoOpcional.AddRangeAsync(equipamentosOpcionais, ct);
 
-                    decimal? valorGuincho = Grv.FlagComboio == "S" && Grv.ReboqueId is null && Grv.ReboquistaId is null
-                        ? (decimal)composicoes?
-                            .Where(x => x.FaturamentoServicoTipoVeiculo?.FaturamentoServicoAssociado
-                                ?.FaturamentoServicoTipoId == 2)
-                            .Sum(x => x.ValorComposicao)
-                        : null;
+                    await _context.SaveChangesAsync(ct);
 
-                    int numDias = (int)composicoes?
-                        .Where(x => x.FaturamentoServicoTipoVeiculo?.FaturamentoServicoAssociado
-                                        ?.FaturamentoServicoTipoId == 1
-                                    || x.TipoComposicao == TipoCobrancaFaturamentoEnum.Diárias)
-                        .Sum(x => x.QuantidadeComposicao);
+                    await AtualizarPrazoRetiradaSaidaReparoAsync(atendimento.SaidaParaReparo, UltimoFaturamento,
+                        Parameters.IdentificadorUsuario, ct);
 
-                    decimal valorDesconto = (decimal)composicoes?
-                        .Sum(x => x.ValorDesconto);
+                    await AtualizarAlvaraLiberacaoGrvAsync(Grv, Parameters, ct);
 
-                    decimal valorTotal = (decimal)UltimoFaturamento?.ValorFaturado;
+                    MensagemDTO erroTransalvador = await ProcessarLiberacaoTransalvadorAsync(Grv, UltimoFaturamento,
+                        Liberacao, Parameters, ct);
 
-                    var liberacaoTransalvador = new LiberacaoPatioParameters()
-                    {
-                        Id = Grv.IdEntradaTransalvador.Value,
-                        DataLiberacao = Liberacao.DataCadastro,
-                        ValorDiaria = valorDiaria,
-                        ValorGuincho = valorGuincho,
-                        NumDias = numDias,
-                        Desconto = valorDesconto,
-                        ValorTotal = valorTotal,
-                        TipoLiberacao = Parameters.IdentificadorTipoLiberacao == 1 ? "NORMAL" : "ESPECIAL",
-                        TipoLiberacaoEspecial =
-                            Parameters.IdentificadorTipoLiberacao == 2 ? "SOLICITAÇÃO DO ORGÃO" : null,
-                    };
-
-                    var transalvadorService = _provider.GetRequiredService<TransalvadorService>();
-                    var result = await transalvadorService.LiberacaoVeiculoAsync(liberacaoTransalvador, ct);
-
-                    if (result.HtmlStatusCode is not (HtmlStatusCodeEnum.Created or HtmlStatusCodeEnum.Ok))
+                    if (erroTransalvador != null)
                     {
                         await transaction.RollbackAsync(ct);
-                        return result;
+                        return erroTransalvador;
                     }
-                }
 
-                if (Parameters.IdentificadorTipoLiberacao == 1 && Parameters.FormaLiberacao != null)
+                    await ProcessarTipoLiberacaoEntregaAsync(Parameters, Liberacao.DataCadastro, ct);
+
+                    if (atendimento.Faturamentos != null && atendimento.Faturamentos.Any(x => x.ValorPagamento > 0))
+                        await ProcessarEmissaoNfseAsync(Grv, Parameters.IdentificadorUsuario, permitirEmissao, ct);
+
+                    await AtualizarStatusGrvEntregaAsync(Parameters, Grv, Liberacao.LiberacaoId, ct);
+
+                    await _context.SaveChangesAsync(ct);
+                    await transaction.CommitAsync(ct);
+                }
+                catch (Exception)
                 {
-                    await AtualizarFormaLiberacaoAtendimentoAsync(Parameters, ct);
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    throw;
                 }
-                else if (Parameters.IdentificadorTipoLiberacao == 2)
-                {
-                    bool existeLiberacaoEspecial = await _context.LiberacaoEspecial
-                        .AnyAsync(x => x.IdGrv == Parameters.IdentificadorProcesso, cancellationToken: ct);
-
-                    if (existeLiberacaoEspecial)
-                    {
-                        await _context.LiberacaoEspecial
-                            .Where(x => x.IdGrv == Parameters.IdentificadorProcesso)
-                            .UpdateAsync(x => new LiberacaoEspecialModel { DataLiberacao = Liberacao.DataCadastro },
-                                cancellationToken: ct);
-                    }
-                    else if (Parameters.LiberacaoEspecial != null)
-                    {
-                        await ProcessarLiberacaoEspecialAsync(Parameters, Liberacao.DataCadastro, ct);
-                    }
-                }
-
-                await ProcessarEmissaoNfseAsync(Grv, Parameters.IdentificadorUsuario, permitirEmissao, ct);
-
-                await AtualizarStatusGrvEntregaAsync(Parameters, Grv, Liberacao.LiberacaoId, ct);
 
                 if (Parameters.ResponsavelFoto != null)
                 {
-                    new BucketService(_context, _httpClientFactory)
-                        .SendFile(BucketNomeTabelaOrigemEnum.EntregaFotoResponsavel, Liberacao.LiberacaoId,
-                            Parameters.IdentificadorUsuario, Parameters.ResponsavelFoto);
+                    await new BucketService(_context, _httpClientFactory)
+                        .SendFileAsync(BucketNomeTabelaOrigemEnum.EntregaFotoResponsavel, Liberacao.LiberacaoId,
+                            Parameters.IdentificadorUsuario, Parameters.ResponsavelFoto, ct: ct);
                 }
-
-                await _context.SaveChangesAsync(ct);
-                await transaction.CommitAsync(ct);
                 return MensagemViewHelper.SetCreateSuccess();
             }
             catch (Exception ex)
             {
-                await transaction.RollbackAsync(ct);
+                ErrorFileLoggerService errorLogger = _provider?.GetService<ErrorFileLoggerService>();
+                if (errorLogger != null)
+                {
+                    await errorLogger.LogExceptionAsync(
+                        $"{nameof(LiberacaoService)}.{nameof(EntregaAsync)}",
+                        Grv?.NumeroFormularioGrv ?? Parameters.IdentificadorProcesso.ToString(),
+                        ex);
+                }
 
                 return MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao);
+            }
+        }
+
+        private async Task AtualizarPrazoRetiradaSaidaReparoAsync(AtendimentoSaidaParaReparoModel saidaParaReparo,
+            FaturamentoModel ultimoFaturamento, int usuarioId, CancellationToken ct)
+        {
+            if (saidaParaReparo is null)
+                return;
+
+            AtendimentoSaidaParaReparoModel saidaReparo = await _context.SaidaReparo
+                .AsTracking()
+                .FirstOrDefaultAsync(x => x.Id == saidaParaReparo.Id, cancellationToken: ct);
+
+            if (ultimoFaturamento?.DataPrazoRetiradaVeiculo.HasValue == true &&
+                ultimoFaturamento.DataPrazoRetiradaVeiculo.Value < saidaReparo.DataPrevisaoRetorno)
+            {
+                ultimoFaturamento.DataPrazoRetiradaVeiculo = saidaReparo.DataPrevisaoRetorno;
+
+                await _context.Faturamento
+                    .Where(x => x.FaturamentoId == ultimoFaturamento.FaturamentoId)
+                    .UpdateAsync(x => new FaturamentoModel
+                    {
+                        DataPrazoRetiradaVeiculo = saidaReparo.DataPrevisaoRetorno,
+                        UsuarioAlteracaoId = usuarioId,
+                        DataAlteracao = DateTime.Now
+                    }, cancellationToken: ct);
+            }
+        }
+
+        private async Task AtualizarAlvaraLiberacaoGrvAsync(GrvModel grv, EntregaParameters parameters,
+            CancellationToken ct)
+        {
+            if (grv.Cliente.FlagUsaAlvaraDeLiberacao != "S")
+                return;
+
+            await _context.Grv
+                .Where(x => x.GrvId == grv.GrvId)
+                .UpdateAsync(x => new GrvModel
+                {
+                    Rfid = parameters.NumeroAlvaraLiberacao,
+                    UsuarioAlteracaoId = parameters.IdentificadorUsuario,
+                    DataAlteracao = DateTime.Now
+                }, cancellationToken: ct);
+        }
+
+        private async Task<MensagemDTO> ProcessarLiberacaoTransalvadorAsync(GrvModel grv,
+            FaturamentoModel ultimoFaturamento, LiberacaoModel liberacao, EntregaParameters parameters,
+            CancellationToken ct)
+        {
+            if (grv.ClienteId != ClienteTransalvadorId || !grv.IdEntradaTransalvador.HasValue)
+                return null;
+
+            ICollection<FaturamentoComposicaoModel> composicoes = ultimoFaturamento?.ListagemFaturamentoComposicao;
+
+            decimal valorDiaria = (decimal)composicoes?
+                .Where(x => x.FaturamentoServicoTipoVeiculo?.FaturamentoServicoAssociado
+                                ?.FaturamentoServicoTipoId == 1
+                            || x.TipoComposicao == TipoCobrancaFaturamentoEnum.Diárias)
+                .Sum(x => x.ValorComposicao);
+
+            decimal? valorGuincho = grv.FlagComboio == "S" && grv.ReboqueId is null && grv.ReboquistaId is null
+                ? (decimal)composicoes?
+                    .Where(x => x.FaturamentoServicoTipoVeiculo?.FaturamentoServicoAssociado
+                        ?.FaturamentoServicoTipoId == 2)
+                    .Sum(x => x.ValorComposicao)
+                : null;
+
+            int numDias = (int)composicoes?
+                .Where(x => x.FaturamentoServicoTipoVeiculo?.FaturamentoServicoAssociado
+                                ?.FaturamentoServicoTipoId == 1
+                            || x.TipoComposicao == TipoCobrancaFaturamentoEnum.Diárias)
+                .Sum(x => x.QuantidadeComposicao);
+
+            decimal valorDesconto = (decimal)composicoes?
+                .Sum(x => x.ValorDesconto);
+
+            decimal valorTotal = (decimal)ultimoFaturamento?.ValorFaturado;
+
+            LiberacaoPatioParameters liberacaoTransalvador = new()
+            {
+                Id = grv.IdEntradaTransalvador.Value,
+                DataLiberacao = liberacao.DataCadastro,
+                ValorDiaria = valorDiaria,
+                ValorGuincho = valorGuincho,
+                NumDias = numDias,
+                Desconto = valorDesconto,
+                ValorTotal = valorTotal,
+                TipoLiberacao = parameters.IdentificadorTipoLiberacao == 1 ? "NORMAL" : "ESPECIAL",
+                TipoLiberacaoEspecial =
+                    parameters.IdentificadorTipoLiberacao == 2 ? "SOLICITAÇÃO DO ORGÃO" : null,
+            };
+
+            TransalvadorService transalvadorService = _provider.GetRequiredService<TransalvadorService>();
+            MensagemDTO result = await transalvadorService.LiberacaoVeiculoAsync(liberacaoTransalvador, ct);
+
+            if (result.HtmlStatusCode is not (HtmlStatusCodeEnum.Created or HtmlStatusCodeEnum.Ok))
+                return result;
+
+            return null;
+        }
+
+        private async Task ProcessarTipoLiberacaoEntregaAsync(EntregaParameters parameters,
+            DateTime dataCadastroLiberacao, CancellationToken ct)
+        {
+            if (parameters.IdentificadorTipoLiberacao == 1 && parameters.FormaLiberacao != null)
+            {
+                await AtualizarFormaLiberacaoAtendimentoAsync(parameters, ct);
+            }
+            else if (parameters.IdentificadorTipoLiberacao == 2)
+            {
+                bool existeLiberacaoEspecial = await _context.LiberacaoEspecial
+                    .AnyAsync(x => x.IdGrv == parameters.IdentificadorProcesso, cancellationToken: ct);
+
+                if (existeLiberacaoEspecial)
+                {
+                    await _context.LiberacaoEspecial
+                        .Where(x => x.IdGrv == parameters.IdentificadorProcesso)
+                        .UpdateAsync(x => new LiberacaoEspecialModel { DataLiberacao = dataCadastroLiberacao },
+                            cancellationToken: ct);
+                }
+                else if (parameters.LiberacaoEspecial != null)
+                {
+                    await ProcessarLiberacaoEspecialAsync(parameters, dataCadastroLiberacao, ct);
+                }
             }
         }
 

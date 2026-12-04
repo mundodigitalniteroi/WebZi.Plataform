@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using WebZi.Plataform.CrossCutting.Date;
 using WebZi.Plataform.CrossCutting.Documents;
 using WebZi.Plataform.CrossCutting.Strings;
@@ -25,11 +26,19 @@ namespace WebZi.Plataform.Data.Services.WebServices
     {
         private readonly AppDbContext _context;
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IServiceProvider _provider;
 
         public BoletoService(AppDbContext context, IHttpClientFactory httpClientFactory)
         {
             _context = context;
             _httpClientFactory = httpClientFactory;
+        }
+
+        public BoletoService(AppDbContext context, IHttpClientFactory httpClientFactory, IServiceProvider provider)
+        {
+            _context = context;
+            _httpClientFactory = httpClientFactory;
+            _provider = provider;
         }
 
         public async Task<BoletoDTO> GetBoletoNaoPagoAsync(int FaturamentoId, int UsuarioId, CancellationToken ct = default)
@@ -204,6 +213,8 @@ namespace WebZi.Plataform.Data.Services.WebServices
 
         public async Task<BoletoDTO> CreateAsync(int FaturamentoId, int UsuarioId, bool reprocessar = false, CancellationToken ct = default)
         {
+            try
+            {
             BoletoDTO ResultView = new();
 
             if (reprocessar)
@@ -403,6 +414,8 @@ namespace WebZi.Plataform.Data.Services.WebServices
 
             try
             {
+                
+                // url: "http://localhost:11555/
                 WsBoletoSoapClient soapClient = new(EndpointConfiguration.WsBoletoSoap, WebServiceUrl.Url);
 
                 BoletoBancosRetornoLinhaResponse retornoSoap = await soapClient.BoletoBancosRetornoLinhaAsync(
@@ -416,8 +429,17 @@ namespace WebZi.Plataform.Data.Services.WebServices
                 linhaId = retornoSoap.Body.linha_id;
                 linha = retornoSoap.Body.linha;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                ErrorFileLoggerService errorLogger = _provider?.GetService<ErrorFileLoggerService>();
+                if (errorLogger != null)
+                {
+                    await errorLogger.LogExceptionAsync(
+                        $"{nameof(BoletoService)}.{nameof(CreateAsync)}",
+                        FaturamentoId.ToString(),
+                        ex);
+                }
+
                 ResultView.Mensagem = MensagemViewHelper.SetBadRequest(MensagemPadraoEnum.ErroNaAplicacaoExterna);
                 return ResultView;
             }
@@ -480,6 +502,23 @@ namespace WebZi.Plataform.Data.Services.WebServices
             ResultView.Mensagem = MensagemViewHelper.SetOk("Boleto gerado com sucesso");
 
             return ResultView;
+            }
+            catch (Exception ex)
+            {
+                ErrorFileLoggerService errorLogger = _provider?.GetService<ErrorFileLoggerService>();
+                if (errorLogger != null)
+                {
+                    await errorLogger.LogExceptionAsync(
+                        $"{nameof(BoletoService)}.{nameof(CreateAsync)}",
+                        FaturamentoId.ToString(),
+                        ex);
+                }
+
+                return new BoletoDTO
+                {
+                    Mensagem = MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao)
+                };
+            }
         }
 
         public async Task CancelAsync(int FaturamentoId, CancellationToken ct = default)

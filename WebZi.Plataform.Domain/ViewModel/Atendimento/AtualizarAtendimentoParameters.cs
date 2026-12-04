@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using WebZi.Plataform.Domain.ViewModel.GGV;
 
 namespace WebZi.Plataform.Domain.ViewModel.Atendimento
 {
@@ -110,5 +111,6 @@ namespace WebZi.Plataform.Domain.ViewModel.Atendimento
 
         // public List<DescontoParameters> Descontos { get; set; }
         public AtualizarLiberacaoEspecialParameters? LiberacaoEspecial { get; set; }
+        public List<EquipamentoOpcionalParameters>? ListagemEquipamentoOpcional { get; set; } = null;
     }
 }

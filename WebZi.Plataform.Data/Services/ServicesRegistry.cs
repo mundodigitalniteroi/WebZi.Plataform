@@ -39,6 +39,8 @@ namespace WebZi.Plataform.Data.Services
 
             services.AddHttpClient();
 
+            services.AddSingleton<ErrorFileLoggerService>();
+
             services.AddScoped<AgenciaBancariaService>();
 
             services.AddScoped<AtendimentoService>();

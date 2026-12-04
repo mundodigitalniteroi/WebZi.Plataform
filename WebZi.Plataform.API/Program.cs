@@ -82,6 +82,7 @@ static void ConfigureServices(WebApplicationBuilder builder)
     builder.Services.Configure<JwtOptions>(config.GetSection("Jwt"));
     builder.Services.Configure<DetranHubOptions>(config.GetSection("DetranHub"));
     builder.Services.Configure<TransalvadorApiOptions>(config.GetSection("TransalvadorApi"));
+    builder.Services.Configure<ErrorLogOptions>(config.GetSection("ErrorLog"));
     builder.Services
         .AddAuthentication(options =>
         {

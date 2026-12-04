@@ -1,5 +1,6 @@
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using System.Diagnostics;
 using WebZi.Plataform.CrossCutting.Strings;
 using WebZi.Plataform.CrossCutting.Web;
@@ -25,6 +26,7 @@ namespace WebZi.Plataform.Data.Services.Banco.PIX
         private readonly AppDbContext _context;
         private readonly IMapper _mapper;
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IServiceProvider _provider;
 
         public PixDinamicoService(AppDbContext context)
         {
@@ -38,8 +40,20 @@ namespace WebZi.Plataform.Data.Services.Banco.PIX
             _httpClientFactory = httpClientFactory;
         }
 
+        public PixDinamicoService(AppDbContext context, IMapper mapper, IHttpClientFactory httpClientFactory,
+            IServiceProvider provider)
+        {
+            _context = context;
+            _mapper = mapper;
+            _httpClientFactory = httpClientFactory;
+            _provider = provider;
+        }
+
         public async Task<PixDinamicoDTO> CreateAsync(int FaturamentoId, int UsuarioId, CancellationToken ct = default)
         {
+            FaturamentoModel Faturamento = null;
+            try
+            {
             PixDinamicoDTO ResultView = new();
 
             if (FaturamentoId <= 0)
@@ -49,7 +63,7 @@ namespace WebZi.Plataform.Data.Services.Banco.PIX
                 return ResultView;
             }
 
-            FaturamentoModel Faturamento = await _context.Faturamento
+            Faturamento = await _context.Faturamento
                 .Include(x => x.TipoMeioCobranca)
                 .Include(x => x.ListagemPixEstatico)
                 .Include(x => x.Atendimento)
@@ -245,6 +259,23 @@ namespace WebZi.Plataform.Data.Services.Banco.PIX
             ResultView.Mensagem = MensagemViewHelper.SetCreateSuccess("PIX Dinâmico gerado com sucesso");
 
             return ResultView;
+            }
+            catch (Exception ex)
+            {
+                ErrorFileLoggerService errorLogger = _provider?.GetService<ErrorFileLoggerService>();
+                if (errorLogger != null)
+                {
+                    await errorLogger.LogExceptionAsync(
+                        $"{nameof(PixDinamicoService)}.{nameof(CreateAsync)}",
+                        Faturamento?.Atendimento?.Grv?.NumeroFormularioGrv ?? FaturamentoId.ToString(),
+                        ex);
+                }
+
+                return new PixDinamicoDTO
+                {
+                    Mensagem = MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao)
+                };
+            }
         }
 
         public async Task<PixDinamicoDTO> ConsultaAsync(int FaturamentoId, int UsuarioId, CancellationToken ct = default)

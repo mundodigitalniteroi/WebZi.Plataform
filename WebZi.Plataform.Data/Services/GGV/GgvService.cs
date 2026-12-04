@@ -389,7 +389,16 @@ namespace WebZi.Plataform.Data.Services.GGV
                 }
                 catch (Exception ex)
                 {
-                    await transaction.RollbackAsync(ct);
+                    await transaction.RollbackAsync(CancellationToken.None);
+
+                    ErrorFileLoggerService errorLogger = _provider?.GetService<ErrorFileLoggerService>();
+                    if (errorLogger != null)
+                    {
+                        await errorLogger.LogExceptionAsync(
+                            $"{nameof(GgvService)}.{nameof(UpdateGgvAsync)}",
+                            Grv?.NumeroFormularioGrv ?? GgvPersistencia.IdentificadorProcesso.ToString(),
+                            ex);
+                    }
 
                     ResultView = MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao);
 
@@ -431,6 +440,9 @@ namespace WebZi.Plataform.Data.Services.GGV
 
         public async Task<MensagemDTO> CreateGgvAsync(GgvParameters GgvPersistencia, CancellationToken ct)
         {
+            GrvModel Grv = null;
+            try
+            {
             MensagemDTO ResultView = await ValidarInformacoesPersistenciaAsync(GgvPersistencia, false, ct);
 
             if (ResultView.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
@@ -438,7 +450,7 @@ namespace WebZi.Plataform.Data.Services.GGV
                 return ResultView;
             }
 
-            GrvModel Grv = await _context.Grv
+            Grv = await _context.Grv
                 .Include(x => x.ListagemFaturamentoServicoGrv)
                 .Include(x => x.MarcaModelo)
                 .Include(x => x.TipoVeiculo)
@@ -831,13 +843,10 @@ namespace WebZi.Plataform.Data.Services.GGV
 
                     await transaction.CommitAsync(ct);
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
-                    await transaction.RollbackAsync(ct);
-
-                    ResultView = MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao);
-
-                    return ResultView;
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    throw;
                 }
             }
 
@@ -891,6 +900,20 @@ namespace WebZi.Plataform.Data.Services.GGV
             }
 
             return response;
+            }
+            catch (Exception ex)
+            {
+                ErrorFileLoggerService errorLogger = _provider?.GetService<ErrorFileLoggerService>();
+                if (errorLogger != null)
+                {
+                    await errorLogger.LogExceptionAsync(
+                        $"{nameof(GgvService)}.{nameof(CreateGgvAsync)}",
+                        Grv?.NumeroFormularioGrv ?? GgvPersistencia.IdentificadorProcesso.ToString(),
+                        ex);
+                }
+
+                return MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao);
+            }
         }
 
         public async Task<MensagemDTO> CreateFotosAsync(FotoGgvParameters Fotos)
@@ -1827,14 +1850,6 @@ namespace WebZi.Plataform.Data.Services.GGV
             ReenviarVeiculoApreendidoParameters parameters,
             CancellationToken ct = default)
         {
-            var validacaoClienteDeposito = await _provider.GetRequiredService<ClienteDeposito.ClienteDepositoService>()
-                .ValidateClienteDepositoAsync(parameters.identificadorCliente, parameters.identificadorDeposito);
-
-            if (validacaoClienteDeposito.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
-                return validacaoClienteDeposito;
-
-            if (parameters.identificadorCliente != ClienteTransalvadorId)
-                return MensagemViewHelper.SetBadRequest("O cliente informado não pertence à integração Transalvador.");
 
             var grv = await _context.Grv
                 .Include(x => x.MarcaModelo)
@@ -1845,7 +1860,7 @@ namespace WebZi.Plataform.Data.Services.GGV
                 .ThenInclude(x => x.EnquadramentoInfracao)
                 .AsTracking()
                 .FirstOrDefaultAsync(x =>
-                    x.ClienteId == parameters.identificadorCliente &&
+                    x.ClienteId == 48 &&
                     x.DepositoId == parameters.identificadorDeposito &&
                     x.NumeroFormularioGrv == parameters.NumeroProcesso, cancellationToken: ct);
 

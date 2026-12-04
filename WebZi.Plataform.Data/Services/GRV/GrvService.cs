@@ -166,11 +166,14 @@ namespace WebZi.Plataform.Domain.Services.GRV
         public async Task<MensagemDTO> UpdateGrvAsync(GrvAtualizarParameters GrvPersistencia,
             CancellationToken ct = default)
         {
+            GrvModel grv = null;
+            try
+            {
             MensagemDTO ResultView = new();
 
             #region Consulta
 
-            var grv = await _context.Grv
+            grv = await _context.Grv
                 .Include(x => x.UsuarioClienteDepositoGrv)
                 .Include(x => x.Condutor)
                 .Include(x => x.ListagemEnquadramentoInfracao)
@@ -556,13 +559,10 @@ namespace WebZi.Plataform.Domain.Services.GRV
                     await _context.SaveChangesAsync(ct);
                     await transaction.CommitAsync(ct);
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
-                    await transaction.RollbackAsync(ct);
-
-                    ResultView = MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao);
-
-                    return ResultView;
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    throw;
                 }
             }
 
@@ -608,6 +608,20 @@ namespace WebZi.Plataform.Domain.Services.GRV
 
             ResultView = MensagemViewHelper.SetUpdateSuccess();
             return ResultView;
+            }
+            catch (Exception ex)
+            {
+                ErrorFileLoggerService errorLogger = _provider?.GetService<ErrorFileLoggerService>();
+                if (errorLogger != null)
+                {
+                    await errorLogger.LogExceptionAsync(
+                        $"{nameof(GrvService)}.{nameof(UpdateGrvAsync)}",
+                        grv?.NumeroFormularioGrv ?? GrvPersistencia.IdentificadorGrv.ToString(),
+                        ex);
+                }
+
+                return MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao);
+            }
         }
 
         public async Task<MensagemDTO> UpdateStatusParaLiberacaoEspecialAsync(int grvId, int usuarioId,
@@ -663,328 +677,343 @@ namespace WebZi.Plataform.Domain.Services.GRV
 
         public async Task<ResultadoCadastroGrvDTO> CreateGrvAsync(GrvParameters GrvPersistencia, CancellationToken ct)
         {
-            var isObjeto = GrvPersistencia.FlagRecolhimentoDeObjeto == "S" ||
-                           GrvPersistencia.IdentificadorMotivoApreensao == 8;
-
-            GrvModel grv = new()
+            try
             {
-                ClienteId = GrvPersistencia.IdentificadorCliente,
+                var isObjeto = GrvPersistencia.FlagRecolhimentoDeObjeto == "S" ||
+                               GrvPersistencia.IdentificadorMotivoApreensao == 8;
 
-                DepositoId = GrvPersistencia.IdentificadorDeposito,
-
-                TipoVeiculoId = GrvPersistencia.IdentificadorTipoVeiculo,
-
-                ReboquistaId = GrvPersistencia.IdentificadorReboquista,
-
-                ReboqueId = GrvPersistencia.IdentificadorReboque,
-
-                AutoridadeResponsavelId = GrvPersistencia.IdentificadorAutoridadeResponsavel,
-
-                CorId = isObjeto
-                    ? null
-                    : (GrvPersistencia.IdentificadorCor > 0 ? GrvPersistencia.IdentificadorCor : null),
-
-                MarcaModeloId = isObjeto
-                    ? null
-                    : (GrvPersistencia.IdentificadorMarcaModelo > 0 ? GrvPersistencia.IdentificadorMarcaModelo : null),
-
-                MotivoApreensaoId = GrvPersistencia.IdentificadorMotivoApreensao,
-
-                UsuarioCadastroId = GrvPersistencia.IdentificadorUsuario,
-
-                NumeroFormularioGrv = GrvPersistencia.NumeroProcesso,
-
-                FaturamentoProdutoId = GrvPersistencia.CodigoProduto,
-
-                MatriculaAutoridadeResponsavel =
-                    GrvPersistencia.MatriculaAutoridadeResponsavel.ToUpperTrim().ToNullIfEmpty(),
-
-                NomeAutoridadeResponsavel = GrvPersistencia.NomeAutoridadeResponsavel.ToUpperTrim().ToNullIfEmpty(),
-
-                Placa = isObjeto ? null : GrvPersistencia.Placa.ToUpperTrim().ToNullIfEmpty(),
-
-                Chassi = isObjeto ? null : GrvPersistencia.Chassi.ToUpperTrim().ToNullIfEmpty(),
-
-                Renavam = isObjeto ? null : GrvPersistencia.Renavam.ToUpperTrim().ToNullIfEmpty(),
-
-                Rfid = isObjeto ? null : GrvPersistencia.Rfid.ToUpperTrim().ToNullIfEmpty(),
-
-                EnderecoLocalizacaoVeiculoLogradouro =
-                    GrvPersistencia.EnderecoLocalizacaoVeiculoLogradouro.ToUpperTrim().ToNullIfEmpty(),
-
-                EnderecoLocalizacaoVeiculoNumero =
-                    GrvPersistencia.EnderecoLocalizacaoVeiculoNumero.ToUpperTrim().ToNullIfEmpty(),
-
-                EnderecoLocalizacaoVeiculoComplemento = GrvPersistencia.EnderecoLocalizacaoVeiculoComplemento
-                    .ToUpperTrim().ToNullIfEmpty(),
-
-                EnderecoLocalizacaoVeiculoBairro =
-                    GrvPersistencia.EnderecoLocalizacaoVeiculoBairro.ToUpperTrim().ToNullIfEmpty(),
-
-                EnderecoLocalizacaoVeiculoMunicipio =
-                    GrvPersistencia.EnderecoLocalizacaoVeiculoMunicipio.ToUpperTrim().ToNullIfEmpty(),
-
-                EnderecoLocalizacaoVeiculoUF =
-                    GrvPersistencia.EnderecoLocalizacaoVeiculoUF.ToUpperTrim().ToNullIfEmpty(),
-
-                EnderecoLocalizacaoVeiculoReferencia =
-                    GrvPersistencia.EnderecoLocalizacaoVeiculoReferencia.ToUpperTrim().ToNullIfEmpty(),
-
-                EnderecoLocalizacaoVeiculoPontoReferencia = GrvPersistencia.EnderecoLocalizacaoVeiculoPontoReferencia
-                    .ToUpperTrim().ToNullIfEmpty(),
-
-                NumeroChave = isObjeto ? null : GrvPersistencia.NumeroChave.ToUpperTrim().ToNullIfEmpty(),
-
-                EstacionamentoSetor = GrvPersistencia.EstacionamentoSetor.ToUpperTrim().ToNullIfEmpty(),
-
-                EstacionamentoNumeroVaga = GrvPersistencia.EstacionamentoNumeroVaga.ToUpperTrim().ToNullIfEmpty(),
-
-                Latitude = GrvPersistencia.Latitude.ToUpperTrim().ToNullIfEmpty(),
-
-                Longitude = GrvPersistencia.Longitude.ToUpperTrim().ToNullIfEmpty(),
-
-                VeiculoUF = isObjeto ? null : GrvPersistencia.VeiculoUF.ToUpperTrim().ToNullIfEmpty(),
-
-                DataHoraRemocao = GrvPersistencia.DataHoraRemocao,
-
-                LatitudeAcautelamento = GrvPersistencia.LatitudeAcautelamento.ToUpperTrim().ToNullIfEmpty(),
-
-                LongitudeAcautelamento = GrvPersistencia.LongitudeAcautelamento.ToUpperTrim().ToNullIfEmpty(),
-
-                FlagComboio = GrvPersistencia.FlagVeiculoNaoUsouReboque,
-
-                FlagVeiculoNaoIdentificado = isObjeto ? "N" : GrvPersistencia.FlagVeiculoNaoIdentificado,
-
-                FlagVeiculoSemRegistro = isObjeto ? "N" : GrvPersistencia.FlagVeiculoSemRegistro,
-
-                FlagVeiculoRoubadoFurtado = isObjeto ? "N" : GrvPersistencia.FlagVeiculoRoubadoFurtado,
-
-                FlagEstadoLacre = GrvPersistencia.FlagEstadoLacre,
-
-                FlagVeiculoNaoOstentaPlaca = isObjeto ? "N" : GrvPersistencia.FlagVeiculoNaoOstentaPlaca,
-
-                Condutor = _mapper.Map<CondutorModel>(GrvPersistencia.Condutor)
-            };
-
-            grv.Condutor.Email = grv.Condutor.Email
-                .ToLowerTrim()
-                .ToNullIfEmpty();
-
-            TabelaGenericaModel AssinaturaCondutor = await new TabelaGenericaService(_context)
-                .GetByIdAsync(GrvPersistencia.Condutor.IdentificadorAssinaturaCondutor);
-
-            grv.Condutor.StatusAssinaturaCondutor = AssinaturaCondutor.ValorCadastro;
-
-            if (isObjeto)
-            {
-                grv.Condutor.FlagChaveVeiculo = "N";
-                grv.Condutor.NumeroChaveVeiculo = null;
-                grv.StatusOperacaoId = "O";
-                grv.DescricaoObjeto = GrvPersistencia.DescricaoObjeto.ToUpperTrim().ToNullIfEmpty();
-            }
-
-            var (numeroFormulario, mensagem) =
-                CreateNumeroProcesso(GrvPersistencia.IdentificadorCliente, GrvPersistencia.NumeroProcesso);
-
-            if (!string.IsNullOrWhiteSpace(GrvPersistencia.EnderecoLocalizacaoVeiculoCEP))
-            {
-                EnderecoDTO Endereco = new EnderecoService(_context, _mapper)
-                    .GetByCEP(GrvPersistencia.EnderecoLocalizacaoVeiculoCEP
-                        .Replace("-", ""));
-
-                if (Endereco.Mensagem.Erros.Count < 0 && Endereco != null)
+                GrvModel grv = new()
                 {
-                    grv.EnderecoLocalizacaoVeiculoCEPId = Endereco.IdentificadorCEP;
+                    ClienteId = GrvPersistencia.IdentificadorCliente,
 
-                    grv.EnderecoLocalizacaoVeiculoLogradouro = Endereco.Logradouro;
+                    DepositoId = GrvPersistencia.IdentificadorDeposito,
 
-                    grv.EnderecoLocalizacaoVeiculoBairro = Endereco.Bairro;
+                    TipoVeiculoId = GrvPersistencia.IdentificadorTipoVeiculo,
 
-                    grv.EnderecoLocalizacaoVeiculoMunicipio = Endereco.MunicipioPtbr;
+                    ReboquistaId = GrvPersistencia.IdentificadorReboquista,
 
-                    grv.EnderecoLocalizacaoVeiculoUF = Endereco.UF;
+                    ReboqueId = GrvPersistencia.IdentificadorReboque,
+
+                    AutoridadeResponsavelId = GrvPersistencia.IdentificadorAutoridadeResponsavel,
+
+                    CorId = isObjeto
+                        ? null
+                        : (GrvPersistencia.IdentificadorCor > 0 ? GrvPersistencia.IdentificadorCor : null),
+
+                    MarcaModeloId = isObjeto
+                        ? null
+                        : (GrvPersistencia.IdentificadorMarcaModelo > 0 ? GrvPersistencia.IdentificadorMarcaModelo : null),
+
+                    MotivoApreensaoId = GrvPersistencia.IdentificadorMotivoApreensao,
+
+                    UsuarioCadastroId = GrvPersistencia.IdentificadorUsuario,
+
+                    NumeroFormularioGrv = GrvPersistencia.NumeroProcesso,
+
+                    FaturamentoProdutoId = GrvPersistencia.CodigoProduto,
+
+                    MatriculaAutoridadeResponsavel =
+                        GrvPersistencia.MatriculaAutoridadeResponsavel.ToUpperTrim().ToNullIfEmpty(),
+
+                    NomeAutoridadeResponsavel = GrvPersistencia.NomeAutoridadeResponsavel.ToUpperTrim().ToNullIfEmpty(),
+
+                    Placa = isObjeto ? null : GrvPersistencia.Placa.ToUpperTrim().ToNullIfEmpty(),
+
+                    Chassi = isObjeto ? null : GrvPersistencia.Chassi.ToUpperTrim().ToNullIfEmpty(),
+
+                    Renavam = isObjeto ? null : GrvPersistencia.Renavam.ToUpperTrim().ToNullIfEmpty(),
+
+                    Rfid = isObjeto ? null : GrvPersistencia.Rfid.ToUpperTrim().ToNullIfEmpty(),
+
+                    EnderecoLocalizacaoVeiculoLogradouro =
+                        GrvPersistencia.EnderecoLocalizacaoVeiculoLogradouro.ToUpperTrim().ToNullIfEmpty(),
+
+                    EnderecoLocalizacaoVeiculoNumero =
+                        GrvPersistencia.EnderecoLocalizacaoVeiculoNumero.ToUpperTrim().ToNullIfEmpty(),
+
+                    EnderecoLocalizacaoVeiculoComplemento = GrvPersistencia.EnderecoLocalizacaoVeiculoComplemento
+                        .ToUpperTrim().ToNullIfEmpty(),
+
+                    EnderecoLocalizacaoVeiculoBairro =
+                        GrvPersistencia.EnderecoLocalizacaoVeiculoBairro.ToUpperTrim().ToNullIfEmpty(),
+
+                    EnderecoLocalizacaoVeiculoMunicipio =
+                        GrvPersistencia.EnderecoLocalizacaoVeiculoMunicipio.ToUpperTrim().ToNullIfEmpty(),
+
+                    EnderecoLocalizacaoVeiculoUF =
+                        GrvPersistencia.EnderecoLocalizacaoVeiculoUF.ToUpperTrim().ToNullIfEmpty(),
+
+                    EnderecoLocalizacaoVeiculoReferencia =
+                        GrvPersistencia.EnderecoLocalizacaoVeiculoReferencia.ToUpperTrim().ToNullIfEmpty(),
+
+                    EnderecoLocalizacaoVeiculoPontoReferencia = GrvPersistencia.EnderecoLocalizacaoVeiculoPontoReferencia
+                        .ToUpperTrim().ToNullIfEmpty(),
+
+                    NumeroChave = isObjeto ? null : GrvPersistencia.NumeroChave.ToUpperTrim().ToNullIfEmpty(),
+
+                    EstacionamentoSetor = GrvPersistencia.EstacionamentoSetor.ToUpperTrim().ToNullIfEmpty(),
+
+                    EstacionamentoNumeroVaga = GrvPersistencia.EstacionamentoNumeroVaga.ToUpperTrim().ToNullIfEmpty(),
+
+                    Latitude = GrvPersistencia.Latitude.ToUpperTrim().ToNullIfEmpty(),
+
+                    Longitude = GrvPersistencia.Longitude.ToUpperTrim().ToNullIfEmpty(),
+
+                    VeiculoUF = isObjeto ? null : GrvPersistencia.VeiculoUF.ToUpperTrim().ToNullIfEmpty(),
+
+                    DataHoraRemocao = GrvPersistencia.DataHoraRemocao,
+
+                    LatitudeAcautelamento = GrvPersistencia.LatitudeAcautelamento.ToUpperTrim().ToNullIfEmpty(),
+
+                    LongitudeAcautelamento = GrvPersistencia.LongitudeAcautelamento.ToUpperTrim().ToNullIfEmpty(),
+
+                    FlagComboio = GrvPersistencia.FlagVeiculoNaoUsouReboque,
+
+                    FlagVeiculoNaoIdentificado = isObjeto ? "N" : GrvPersistencia.FlagVeiculoNaoIdentificado,
+
+                    FlagVeiculoSemRegistro = isObjeto ? "N" : GrvPersistencia.FlagVeiculoSemRegistro,
+
+                    FlagVeiculoRoubadoFurtado = isObjeto ? "N" : GrvPersistencia.FlagVeiculoRoubadoFurtado,
+
+                    FlagEstadoLacre = GrvPersistencia.FlagEstadoLacre,
+
+                    FlagVeiculoNaoOstentaPlaca = isObjeto ? "N" : GrvPersistencia.FlagVeiculoNaoOstentaPlaca,
+
+                    Condutor = _mapper.Map<CondutorModel>(GrvPersistencia.Condutor)
+                };
+
+                grv.Condutor.Email = grv.Condutor.Email
+                    .ToLowerTrim()
+                    .ToNullIfEmpty();
+
+                TabelaGenericaModel AssinaturaCondutor = await new TabelaGenericaService(_context)
+                    .GetByIdAsync(GrvPersistencia.Condutor.IdentificadorAssinaturaCondutor);
+
+                grv.Condutor.StatusAssinaturaCondutor = AssinaturaCondutor.ValorCadastro;
+
+                if (isObjeto)
+                {
+                    grv.Condutor.FlagChaveVeiculo = "N";
+                    grv.Condutor.NumeroChaveVeiculo = null;
+                    grv.StatusOperacaoId = "O";
+                    grv.DescricaoObjeto = GrvPersistencia.DescricaoObjeto.ToUpperTrim().ToNullIfEmpty();
                 }
-            }
 
-            if (GrvPersistencia.ListagemEnquadramentoInfracao?.Count > 0)
-            {
-                GrvPersistencia.ListagemEnquadramentoInfracao = GrvPersistencia.ListagemEnquadramentoInfracao
-                    .OrderBy(x => x.NumeroInfracao)
-                    .ToList();
+                var (numeroFormulario, mensagem) =
+                    CreateNumeroProcesso(GrvPersistencia.IdentificadorCliente, GrvPersistencia.NumeroProcesso);
 
-                GrvPersistencia.ListagemEnquadramentoInfracao
-                    .ForEach(x => x.NumeroInfracao = x.NumeroInfracao.ToUpperTrim().ToNullIfEmpty());
-
-                grv.ListagemEnquadramentoInfracao = _mapper
-                    .Map<List<EnquadramentoInfracaoGrvModel>>(GrvPersistencia.ListagemEnquadramentoInfracao);
-            }
-
-            if (GrvPersistencia.ListagemLacre?.Count > 0)
-            {
-                GrvPersistencia.ListagemLacre = GrvPersistencia.ListagemLacre
-                    .ConvertAll(x => x.ToUpperTrim().ToNullIfEmpty())
-                    .OrderBy(x => x)
-                    .ToList();
-
-                grv.ListagemLacre = new List<LacreModel>();
-
-                foreach (string item in GrvPersistencia.ListagemLacre)
+                if (!string.IsNullOrWhiteSpace(GrvPersistencia.EnderecoLocalizacaoVeiculoCEP))
                 {
-                    grv.ListagemLacre.Add(new LacreModel
+                    EnderecoDTO Endereco = new EnderecoService(_context, _mapper)
+                        .GetByCEP(GrvPersistencia.EnderecoLocalizacaoVeiculoCEP
+                            .Replace("-", ""));
+
+                    if (Endereco.Mensagem.Erros.Count < 0 && Endereco != null)
+                    {
+                        grv.EnderecoLocalizacaoVeiculoCEPId = Endereco.IdentificadorCEP;
+
+                        grv.EnderecoLocalizacaoVeiculoLogradouro = Endereco.Logradouro;
+
+                        grv.EnderecoLocalizacaoVeiculoBairro = Endereco.Bairro;
+
+                        grv.EnderecoLocalizacaoVeiculoMunicipio = Endereco.MunicipioPtbr;
+
+                        grv.EnderecoLocalizacaoVeiculoUF = Endereco.UF;
+                    }
+                }
+
+                if (GrvPersistencia.ListagemEnquadramentoInfracao?.Count > 0)
+                {
+                    GrvPersistencia.ListagemEnquadramentoInfracao = GrvPersistencia.ListagemEnquadramentoInfracao
+                        .OrderBy(x => x.NumeroInfracao)
+                        .ToList();
+
+                    GrvPersistencia.ListagemEnquadramentoInfracao
+                        .ForEach(x => x.NumeroInfracao = x.NumeroInfracao.ToUpperTrim().ToNullIfEmpty());
+
+                    grv.ListagemEnquadramentoInfracao = _mapper
+                        .Map<List<EnquadramentoInfracaoGrvModel>>(GrvPersistencia.ListagemEnquadramentoInfracao);
+                }
+
+                if (GrvPersistencia.ListagemLacre?.Count > 0)
+                {
+                    GrvPersistencia.ListagemLacre = GrvPersistencia.ListagemLacre
+                        .ConvertAll(x => x.ToUpperTrim().ToNullIfEmpty())
+                        .OrderBy(x => x)
+                        .ToList();
+
+                    grv.ListagemLacre = new List<LacreModel>();
+
+                    foreach (string item in GrvPersistencia.ListagemLacre)
+                    {
+                        grv.ListagemLacre.Add(new LacreModel
                         { UsuarioCadastroId = GrvPersistencia.IdentificadorUsuario, Lacre = item });
+                    }
                 }
-            }
 
-            if (GrvPersistencia.ListagemEquipamentoOpcional?.Count > 0 &&
-                GrvPersistencia.ListagemEquipamentoOpcional is not null)
-            {
-                grv.ListagemCondutorEquipamentoOpcional = new List<CondutorEquipamentoOpcionalModel>();
-
-                CondutorEquipamentoOpcionalModel CondutorEquipamentoOpcional = new();
-
-                foreach (EquipamentoOpcionalParameters item in GrvPersistencia.ListagemEquipamentoOpcional)
+                if (GrvPersistencia.ListagemEquipamentoOpcional?.Count > 0 &&
+                    GrvPersistencia.ListagemEquipamentoOpcional is not null)
                 {
-                    CondutorEquipamentoOpcional = new()
+                    grv.ListagemCondutorEquipamentoOpcional = new List<CondutorEquipamentoOpcionalModel>();
+
+                    CondutorEquipamentoOpcionalModel CondutorEquipamentoOpcional = new();
+
+                    foreach (EquipamentoOpcionalParameters item in GrvPersistencia.ListagemEquipamentoOpcional)
                     {
-                        EquipamentoOpcionalId = item.IdentificadorEquipamentoOpcional,
-
-                        FlagPossuiEquipamento = item.FlagPossuiEquipamento,
-
-                        UsuarioCadastroId = GrvPersistencia.IdentificadorUsuario
-                    };
-
-                    if (item.FlagPossuiEquipamento == "S")
-                    {
-                        CondutorEquipamentoOpcional.FlagEquipamentoAvariado = item.FlagEquipamentoAvariado;
-
-                        CondutorEquipamentoOpcional.CodigoAvaria = item.IdentificadorTipoAvaria;
-                    }
-
-                    grv.ListagemCondutorEquipamentoOpcional.Add(CondutorEquipamentoOpcional);
-                }
-            }
-
-            ClienteDepositoModel ClienteDeposito = _context.ClienteDeposito
-                .Include(x => x.Cliente)
-                .AsNoTracking()
-                .FirstOrDefault(x => x.ClienteId == GrvPersistencia.IdentificadorCliente
-                                     && x.DepositoId == GrvPersistencia.IdentificadorDeposito);
-
-            if (ClienteDeposito.FlagCadastrarGrvComStatusOperacaoBloqueado == "S")
-            {
-                grv.StatusOperacaoId = "B";
-            }
-
-            ResultadoCadastroGrvDTO ResultView = new();
-
-            await using (IDbContextTransaction transaction = await _context.Database.BeginTransactionAsync(ct))
-            {
-                _context.SetUserContextInfo(GrvPersistencia.IdentificadorUsuario);
-                try
-                {
-                    if (mensagem != null)
-                    {
-                        await transaction.RollbackAsync(ct);
-                        ResultView.Mensagem = mensagem;
-                        return ResultView;
-                    }
-
-                    grv.NumeroFormularioGrv = numeroFormulario;
-
-                    _context.Grv.Add(grv);
-
-                    await _context.SaveChangesAsync(ct);
-
-                    if (GrvPersistencia.IdentificadorMotivoApreensao == 4 && GrvPersistencia.DRFA != null)
-                    {
-                        var result = await _provider
-                            .GetService<DRFAService>()
-                            .CreateDRFAGrv(grv.GrvId, GrvPersistencia);
-                        if (result.Erros?.Count > 0)
+                        CondutorEquipamentoOpcional = new()
                         {
-                            await transaction.RollbackAsync(ct);
-                            ResultView.Mensagem = result;
-                            return ResultView;
-                        }
-                    }
+                            EquipamentoOpcionalId = item.IdentificadorEquipamentoOpcional,
 
-                    if ((GrvPersistencia.IdentificadorCliente == 61 ||
-                         ClienteDeposito?.Cliente?.FlagClientePossuiCodigoIdentificacao == "S") &&
-                        !string.IsNullOrWhiteSpace(GrvPersistencia.CodigoIdentificacaoCliente))
-                    {
-                        ClienteCodigoIdentificacaoModel ClienteCodigoIdentificacao = new()
-                        {
-                            GrvId = grv.GrvId,
+                            FlagPossuiEquipamento = item.FlagPossuiEquipamento,
 
-                            UsuarioCadastroId = GrvPersistencia.IdentificadorUsuario,
-
-                            CodigoIdentificacao = GrvPersistencia.CodigoIdentificacaoCliente.ToUpperTrim()
+                            UsuarioCadastroId = GrvPersistencia.IdentificadorUsuario
                         };
 
-                        _context.ClienteCodigoIdentificacao.Add(ClienteCodigoIdentificacao);
+                        if (item.FlagPossuiEquipamento == "S")
+                        {
+                            CondutorEquipamentoOpcional.FlagEquipamentoAvariado = item.FlagEquipamentoAvariado;
+
+                            CondutorEquipamentoOpcional.CodigoAvaria = item.IdentificadorTipoAvaria;
+                        }
+
+                        grv.ListagemCondutorEquipamentoOpcional.Add(CondutorEquipamentoOpcional);
+                    }
+                }
+
+                ClienteDepositoModel ClienteDeposito = _context.ClienteDeposito
+                    .Include(x => x.Cliente)
+                    .AsNoTracking()
+                    .FirstOrDefault(x => x.ClienteId == GrvPersistencia.IdentificadorCliente
+                                         && x.DepositoId == GrvPersistencia.IdentificadorDeposito);
+
+                if (ClienteDeposito.FlagCadastrarGrvComStatusOperacaoBloqueado == "S")
+                {
+                    grv.StatusOperacaoId = "B";
+                }
+
+                ResultadoCadastroGrvDTO ResultView = new();
+
+                await using (IDbContextTransaction transaction = await _context.Database.BeginTransactionAsync(ct))
+                {
+                    _context.SetUserContextInfo(GrvPersistencia.IdentificadorUsuario);
+                    try
+                    {
+                        if (mensagem != null)
+                        {
+                            await transaction.RollbackAsync(ct);
+                            ResultView.Mensagem = mensagem;
+                            return ResultView;
+                        }
+
+                        grv.NumeroFormularioGrv = numeroFormulario;
+
+                        await _context.Grv.AddAsync(grv, ct);
 
                         await _context.SaveChangesAsync(ct);
+
+                        if (GrvPersistencia.IdentificadorMotivoApreensao == 4 && GrvPersistencia.DRFA != null)
+                        {
+                            var result = await _provider
+                                .GetService<DRFAService>()
+                                .CreateDRFAGrv(grv.GrvId, GrvPersistencia);
+                            if (result.Erros?.Count > 0)
+                            {
+                                await transaction.RollbackAsync(ct);
+                                ResultView.Mensagem = result;
+                                return ResultView;
+                            }
+                        }
+
+                        if ((GrvPersistencia.IdentificadorCliente == 61 ||
+                             ClienteDeposito?.Cliente?.FlagClientePossuiCodigoIdentificacao == "S") &&
+                            !string.IsNullOrWhiteSpace(GrvPersistencia.CodigoIdentificacaoCliente))
+                        {
+                            ClienteCodigoIdentificacaoModel ClienteCodigoIdentificacao = new()
+                            {
+                                GrvId = grv.GrvId,
+
+                                UsuarioCadastroId = GrvPersistencia.IdentificadorUsuario,
+
+                                CodigoIdentificacao = GrvPersistencia.CodigoIdentificacaoCliente.ToUpperTrim()
+                            };
+
+                            _context.ClienteCodigoIdentificacao.Add(ClienteCodigoIdentificacao);
+
+                            await _context.SaveChangesAsync(ct);
+                        }
+
+                        ResultView.IdentificadorProcesso = grv.GrvId;
+                        ResultView.NumeroFormularioProcesso = grv.NumeroFormularioGrv;
+
+                        await transaction.CommitAsync(ct);
                     }
-
-                    ResultView.IdentificadorProcesso = grv.GrvId;
-                    ResultView.NumeroFormularioProcesso = grv.NumeroFormularioGrv;
-
-                    await transaction.CommitAsync(ct);
+                    catch (Exception)
+                    {
+                        await transaction.RollbackAsync(CancellationToken.None);
+                        throw;
+                    }
                 }
-                catch (Exception ex)
+
+                if (GrvPersistencia.ListagemDocumentoCondutor?.Count > 0)
                 {
-                    await transaction.RollbackAsync(ct);
-
-                    ResultView.Mensagem =
-                        MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao);
-
-                    return ResultView;
+                    CreateDocumentosCondutor(grv.GrvId, grv.UsuarioCadastroId, GrvPersistencia.ListagemDocumentoCondutor);
                 }
-            }
 
-            if (GrvPersistencia.ListagemDocumentoCondutor?.Count > 0)
+                if (GrvPersistencia.ListagemFoto?.Count > 0)
+                {
+                    await new BucketService(_context, _httpClientFactory)
+                        .SendFilesAsync(BucketNomeTabelaOrigemEnum.FotoVeiculoGRV, grv.GrvId, grv.UsuarioCadastroId,
+                            GrvPersistencia.ListagemFoto, ct: ct);
+                }
+
+                if (GrvPersistencia.DRFA?.ArquivoDoRegistroDoRouboFurto is not null)
+                {
+                    await new BucketService(_context, _httpClientFactory)
+                        .SendFileAsync(BucketNomeTabelaOrigemEnum.DRFAArquivoDeRouboFurto, grv.GrvId, grv.UsuarioCadastroId,
+                            GrvPersistencia.DRFA?.ArquivoDoRegistroDoRouboFurto, ct: ct);
+                }
+
+                if (GrvPersistencia.DRFA?.RegistroRecuperacao?.ArquivoDeRecuperacao is not null)
+                {
+                    await new BucketService(_context, _httpClientFactory)
+                        .SendFileAsync(BucketNomeTabelaOrigemEnum.DRFAArquivoRegistroRecuperacao, grv.GrvId,
+                            grv.UsuarioCadastroId, GrvPersistencia.DRFA.RegistroRecuperacao.ArquivoDeRecuperacao, ct: ct);
+                }
+
+                if (GrvPersistencia.ImagemAssinaturaAgente != null)
+                {
+                    await new BucketService(_context, _httpClientFactory)
+                        .SendFileAsync(BucketNomeTabelaOrigemEnum.AssinaturaAgente, grv.GrvId, grv.UsuarioCadastroId,
+                            GrvPersistencia.ImagemAssinaturaAgente, ct: ct);
+                }
+
+                if (GrvPersistencia.ImagemAssinaturaCondutor != null)
+                {
+                    await new BucketService(_context, _httpClientFactory)
+                        .SendFileAsync(BucketNomeTabelaOrigemEnum.AssinaturaCondutor, grv.GrvId, grv.UsuarioCadastroId,
+                            GrvPersistencia.ImagemAssinaturaCondutor, ct: ct);
+                }
+
+                ResultView.Mensagem = MensagemViewHelper.SetCreateSuccess();
+
+                return ResultView;
+            }
+            catch (Exception ex)
             {
-                CreateDocumentosCondutor(grv.GrvId, grv.UsuarioCadastroId, GrvPersistencia.ListagemDocumentoCondutor);
+                ErrorFileLoggerService errorLogger = _provider?.GetService<ErrorFileLoggerService>();
+                if (errorLogger != null)
+                {
+                    await errorLogger.LogExceptionAsync(
+                        $"{nameof(GrvService)}.{nameof(CreateGrvAsync)}",
+                        null,
+                        ex);
+                }
+
+                return new ResultadoCadastroGrvDTO
+                {
+                    Mensagem = MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao)
+                };
             }
-
-            if (GrvPersistencia.ListagemFoto?.Count > 0)
-            {
-                await new BucketService(_context, _httpClientFactory)
-                    .SendFilesAsync(BucketNomeTabelaOrigemEnum.FotoVeiculoGRV, grv.GrvId, grv.UsuarioCadastroId,
-                        GrvPersistencia.ListagemFoto, ct: ct);
-            }
-
-            if (GrvPersistencia.DRFA?.ArquivoDoRegistroDoRouboFurto is not null)
-            {
-                await new BucketService(_context, _httpClientFactory)
-                    .SendFileAsync(BucketNomeTabelaOrigemEnum.DRFAArquivoDeRouboFurto, grv.GrvId, grv.UsuarioCadastroId,
-                        GrvPersistencia.DRFA?.ArquivoDoRegistroDoRouboFurto, ct: ct);
-            }
-
-            if (GrvPersistencia.DRFA?.RegistroRecuperacao?.ArquivoDeRecuperacao is not null)
-            {
-                await new BucketService(_context, _httpClientFactory)
-                    .SendFileAsync(BucketNomeTabelaOrigemEnum.DRFAArquivoRegistroRecuperacao, grv.GrvId,
-                        grv.UsuarioCadastroId, GrvPersistencia.DRFA.RegistroRecuperacao.ArquivoDeRecuperacao, ct: ct);
-            }
-
-            if (GrvPersistencia.ImagemAssinaturaAgente != null)
-            {
-                await new BucketService(_context, _httpClientFactory)
-                    .SendFileAsync(BucketNomeTabelaOrigemEnum.AssinaturaAgente, grv.GrvId, grv.UsuarioCadastroId,
-                        GrvPersistencia.ImagemAssinaturaAgente, ct: ct);
-            }
-
-            if (GrvPersistencia.ImagemAssinaturaCondutor != null)
-            {
-                await new BucketService(_context, _httpClientFactory)
-                    .SendFileAsync(BucketNomeTabelaOrigemEnum.AssinaturaCondutor, grv.GrvId, grv.UsuarioCadastroId,
-                        GrvPersistencia.ImagemAssinaturaCondutor, ct: ct);
-            }
-
-            ResultView.Mensagem = MensagemViewHelper.SetCreateSuccess();
-
-            return ResultView;
         }
 
         private (string numeroProcesso, MensagemDTO Mensagem) CreateNumeroProcesso(int ClienteId, string NumeroProcesso)
@@ -3170,13 +3199,13 @@ namespace WebZi.Plataform.Domain.Services.GRV
                             ResultView.AvisosImpeditivos.Add("Esse GRV já existe (Placa já cadastrada)");
                             break;
                         default:
-                        {
-                            ResultView.AvisosImpeditivos.Add(isChassiDuplicado
-                                ? "Esse GRV já existe (Chassi já cadastrado)"
-                                : "Esse GRV já existe");
+                            {
+                                ResultView.AvisosImpeditivos.Add(isChassiDuplicado
+                                    ? "Esse GRV já existe (Chassi já cadastrado)"
+                                    : "Esse GRV já existe");
 
-                            break;
-                        }
+                                break;
+                            }
                     }
 
                     ResultView.AvisosInformativos.Add($"{grv.GrvId}");

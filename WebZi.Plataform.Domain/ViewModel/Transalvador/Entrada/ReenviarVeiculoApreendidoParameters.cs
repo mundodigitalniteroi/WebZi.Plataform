@@ -8,9 +8,6 @@ public class ReenviarVeiculoApreendidoParameters
     [JsonIgnore] public int identificadorUsuario { get; set; }
 
     [Required(ErrorMessage = "Propriedade obrigatória")]
-    public int identificadorCliente { get; set; }
-
-    [Required(ErrorMessage = "Propriedade obrigatória")]
     public int identificadorDeposito { get; set; }
 
     [Required(ErrorMessage = "Propriedade obrigatória")]

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using WebZi.Plataform.Domain.ViewModel.Atendimento;
+using WebZi.Plataform.Domain.ViewModel.GGV;
 
 namespace WebZi.Plataform.Domain.ViewModel.Liberacao
 {
@@ -19,6 +20,7 @@ namespace WebZi.Plataform.Domain.ViewModel.Liberacao
         public string NumeroAlvaraLiberacao { get; set; }
         public FormaLiberacaoParameters? FormaLiberacao { get; set; }
         public LiberacaoEspecialParameters? LiberacaoEspecial { get; set; }
+        public List<EquipamentoOpcionalParameters>? ListagemEquipamentoOpcional { get; set; } = null;
         public string FlagObjeto { get; set; } = "N";
         public int? IdentificadorSaidaReparo { get; set; }
         public byte[] ResponsavelFoto { get; set; }

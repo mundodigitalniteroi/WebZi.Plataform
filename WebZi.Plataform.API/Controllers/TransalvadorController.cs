@@ -30,18 +30,17 @@ public class TransalvadorController : ControllerBase
     /// Realiza o reenvio das informações de entrada/guarda de um veículo apreendido para o sistema externo da Transalvador.
     ///
     /// **Parâmetros do corpo da requisição (Body):**
-    /// - `identificadorCliente` (int, obrigatório): Identificador do cliente associado ao processo (deve pertencer à integração Transalvador).
-    /// - `identificadorDeposito` (int, obrigatório): Identificador do depósito onde o veículo está alocado.
+    /// - `identificadorDeposito` (int, obrigatório): Identificador do depósito onde o veículo está alocado (`32` - BRS II - DETRAN, `105` - OLG - TRANSALVADOR, `116` - BRS II - TRANSALVADOR).
     /// - `numeroProcesso` (string, obrigatório, máx. 15 caracteres): Número do formulário GRV/processo do veículo apreendido.
     ///
     /// *Nota:* O identificador do usuário (`identificadorUsuario`) é ignorado no corpo da requisição e obtido automaticamente a partir do token de autenticação.
     /// </remarks>
-    /// <param name="parameters">Parâmetros com cliente, depósito e número do processo necessários para reenviar o veículo.</param>
+    /// <param name="parameters">Parâmetros com depósito e número do processo necessários para reenviar o veículo.</param>
     /// <param name="ct">Token para cancelamento da operação assíncrona.</param>
     /// <returns>Objeto <see cref="MensagemDTO"/> com status da operação e mensagem informativa.</returns>
     /// <response code="200">Veículo reenviado para a Transalvador com sucesso.</response>
-    /// <response code="400">Dados inválidos, cliente não pertencente à integração, processo sem data de guarda ou veículo já registrado.</response>
-    /// <response code="404">GRV/Processo não encontrado para o cliente e depósito informados.</response>
+    /// <response code="400">Dados inválidos, processo sem data de guarda ou veículo já registrado.</response>
+    /// <response code="404">GRV/Processo não encontrado para o depósito informado.</response>
     /// <response code="500">Erro interno do servidor durante o processamento da operação.</response>
     [HttpPost("ReenviarVeiculoApreendido")]
     [ProducesResponseType(typeof(MensagemDTO), StatusCodes.Status200OK)]

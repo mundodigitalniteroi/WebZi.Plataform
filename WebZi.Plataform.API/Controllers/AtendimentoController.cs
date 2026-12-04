@@ -337,7 +337,7 @@ namespace WebZi.Plataform.API.Controllers
             {
                 ResultView = await _provider
                     .GetService<AtendimentoService>()
-                    .CreateSaidaReparo(parameters, ct);
+                    .CreateSaidaReparoAsync(parameters, ct);
                 return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
             }
             catch (Exception ex)
