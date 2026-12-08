@@ -6,6 +6,7 @@
         public static readonly string BoletoEspecial = "BOLESP";
         public static readonly string CartaoCredito = "CCRED";
         public static readonly string CartaoDebito = "CDEBI";
+        public static readonly string Dat = "DAT";
         public static readonly string DepositoIdentificado = "DEPI";
         public static readonly string Dinheiro = "DIN";
         public static readonly string Doc = "DOC";

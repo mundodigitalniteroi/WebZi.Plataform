@@ -77,7 +77,7 @@ namespace WebZi.Plataform.Domain.Models.Faturamento
         public virtual UsuarioModel UsuarioAlteracao { get; set; }
 
         public virtual ICollection<BoletoModel> ListagemBoleto { get; set; } = new List<BoletoModel>();
-
+        public virtual ICollection<FaturamentoDatModel> ListagemDat { get; set; } = new List<FaturamentoDatModel>();
         public virtual ICollection<FaturamentoCodigoAutorizacaoCartaoModel> ListagemFaturamentoCodigoAutorizacaoCartao { get; set; } = new List<FaturamentoCodigoAutorizacaoCartaoModel>();
 
         public virtual ICollection<FaturamentoComposicaoModel> ListagemFaturamentoComposicao { get; set; } = new List<FaturamentoComposicaoModel>();

@@ -136,6 +136,8 @@ namespace WebZi.Plataform.Data.Database
 
         public DbSet<BoletoOriginalModel> BoletoOriginal { get; set; }
 
+        public DbSet<FaturamentoDatModel> FaturamentoDat { get; set; }
+
         public DbSet<TipoRegistroModel> TipoRegistro { get; set; }
         public DbSet<PixEstaticoModel> PixEstatico { get; set; }
 

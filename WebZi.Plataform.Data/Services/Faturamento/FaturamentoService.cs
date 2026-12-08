@@ -14,6 +14,7 @@ using WebZi.Plataform.CrossCutting.Web;
 using WebZi.Plataform.Data.Database;
 using WebZi.Plataform.Data.Helper;
 using WebZi.Plataform.Data.Services.Atendimento;
+using WebZi.Plataform.Data.Services.Banco.DAT;
 using WebZi.Plataform.Data.Services.Banco.PIX;
 using WebZi.Plataform.Data.Services.ClienteDeposito;
 using WebZi.Plataform.Data.Services.Deposito;
@@ -550,6 +551,11 @@ public class FaturamentoService
                     .Where(x => x.FaturamentoId == FaturamentoId)
                     .DeleteAsync(ct);
             }
+        }
+        else if (TipoMeioCobrancaAtual.Alias == TipoMeioCobrancaAliasEnum.Dat)
+        {
+            await new DATService(_context)
+                .CancelAsync(FaturamentoId, ct);
         }
     }
 

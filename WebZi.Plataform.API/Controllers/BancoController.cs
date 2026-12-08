@@ -282,17 +282,16 @@ namespace WebZi.Plataform.API.Controllers
         }
 
         /// <summary>
-        /// Consulta e emite a segunda via do Documento de Arrecadação da Transalvador (DAT) para o faturamento informado.
+        /// Consulta os dados do Documento de Arrecadação da Transalvador (DAT) gravados na base para o faturamento informado.
         /// </summary>
         /// <remarks>
         /// Regras:
         /// - Valida se o faturamento existe e não está cancelado (retorna 404 caso contrário).
-        /// - Caso o faturamento ainda não possua número de documento DAT registrado no sistema, aciona automaticamente o fluxo de geração de um novo DAT.
-        /// - Caso já possua número de DAT, solicita a emissão da segunda via na API da Transalvador.
+        /// - Busca o registro ativo mais recente do DAT na base de dados (tb_dep_faturamento_dat), sem consultar a API externa.
         /// </remarks>
         /// <param name="identificadorFaturamento">Identificador do faturamento.</param>
         /// <returns>
-        /// Retorna um <see cref="DATDTO"/> contendo os dados do DAT consultado ou recém-gerado (número do documento, processo, valores, linha digitável, código de barras, PIX copia e cola, QR Code, URL do PDF e mensagem de status).
+        /// Retorna um <see cref="DATDTO"/> contendo os dados do DAT gravados na base.
         /// </returns>
         [HttpGet("{identificadorFaturamento}/ConsultarDAT")]
         public async Task<ActionResult<DATDTO>> ConsultarDAT(int identificadorFaturamento, CancellationToken ct)
@@ -302,6 +301,41 @@ namespace WebZi.Plataform.API.Controllers
             try
             {
                 ResultView = await _provider.GetService<DATService>().ConsultarAsync(identificadorFaturamento, ct);
+
+                if (ResultView.Mensagem.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
+                    return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
+
+                return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
+            }
+            catch (Exception ex)
+            {
+                ResultView.Mensagem = MensagemViewHelper.SetInternalServerError(ex);
+
+                return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
+            }
+        }
+
+        /// <summary>
+        /// Emite a segunda via do Documento de Arrecadação da Transalvador (DAT) para o faturamento informado.
+        /// </summary>
+        /// <remarks>
+        /// Regras:
+        /// - Valida se o faturamento existe, não está cancelado e possui número de documento DAT.
+        /// - Solicita a emissão da segunda via na API da Transalvador.
+        /// - Em caso de sucesso, marca os registros anteriores do DAT na base com status 'C' e grava o novo registro com segunda_via = true.
+        /// </remarks>
+        /// <param name="identificadorFaturamento">Identificador do faturamento.</param>
+        /// <returns>
+        /// Retorna um <see cref="DATDTO"/> contendo os novos dados do DAT emitidos.
+        /// </returns>
+        [HttpGet("{identificadorFaturamento}/EmitirSegundaViaDAT")]
+        public async Task<ActionResult<DATDTO>> EmitirSegundaViaDAT(int identificadorFaturamento, CancellationToken ct)
+        {
+            DATDTO ResultView = new();
+
+            try
+            {
+                ResultView = await _provider.GetService<DATService>().EmitirSegundaViaAsync(identificadorFaturamento, ct);
 
                 if (ResultView.Mensagem.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
                     return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
