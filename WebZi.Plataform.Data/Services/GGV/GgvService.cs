@@ -1348,7 +1348,7 @@ namespace WebZi.Plataform.Data.Services.GGV
                             !string.IsNullOrWhiteSpace(Grv.DescricaoObjeto);
 
             var statusPermitidos = isObjeto ? new[] { "O", "H" } : new[] { "G", "V" };
-            if (!statusPermitidos.Contains(Grv.StatusOperacao.StatusOperacaoId))
+            if (!IsUpdatating && !statusPermitidos.Contains(Grv.StatusOperacao.StatusOperacaoId))
             {
                 erros.Add($"O Status do Processo não está apto para o cadastro do {(isObjeto ? "GGO" : "GGV")}. " +
                           $"Status atual: {Grv.StatusOperacao.Descricao.ToUpper()}");

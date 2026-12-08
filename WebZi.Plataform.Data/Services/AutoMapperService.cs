@@ -386,6 +386,11 @@ namespace WebZi.Plataform.Data.Services
                     from => from.MapFrom(src => src.ClienteCodigoIdentificacao.CodigoIdentificacao))
                 .ForMember(dest => dest.DescricaoObjeto, from => from.MapFrom(src => src.DescricaoObjeto));
 
+            CreateMap<GrvBloqueioModel, GrvBloqueioDTO>()
+            .ForMember(dest => dest.BloqueioMotivo, opt => opt.MapFrom(src =>
+                src.GrvBloqueioMotivosModel != null
+                    ? src.GrvBloqueioMotivosModel.Descricao
+                    : null));
             CreateMap<VistoriaModel, VistoriaDTO>();
             CreateMap<VistoriaSituacaoChassiModel, VistoriaSituacaoChassiDTO>()
                 .ForMember(dest => dest.IdentificadorSituacaoChassi,

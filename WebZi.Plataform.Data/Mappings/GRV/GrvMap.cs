@@ -413,6 +413,11 @@ namespace WebZi.Plataform.Data.Mappings.GRV
                .HasOne(d => d.Arrematante)
                .WithOne(p => p.Grv)
                .OnDelete(DeleteBehavior.NoAction);
+            builder
+                .HasOne(d => d.GrvBloqueio)
+                .WithOne()
+                .HasForeignKey<GrvBloqueioModel>(p => p.IdGrv)
+                .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

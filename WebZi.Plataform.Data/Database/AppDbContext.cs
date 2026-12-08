@@ -207,6 +207,8 @@ namespace WebZi.Plataform.Data.Database
         public DbSet<QualificacaoResponsavelModel> QualificacaoResponsavel { get; set; }
 
         public DbSet<GrvModel> Grv { get; set; }
+        public DbSet<GrvBloqueioModel> GrvBloqueio { get; set; }
+        public DbSet<GrvBloqueioMotivosModel> GrvBloqueioMotivos { get; set; }
 
         public DbSet<GgvFotoModel> GgvFoto { get; set; }
 

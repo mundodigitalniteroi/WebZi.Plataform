@@ -202,6 +202,8 @@ namespace WebZi.Plataform.Domain.Models.GRV
         public virtual UsuarioModel UsuarioEdicao { get; set; }
 
         public virtual ArrematantesModel Arrematante { get; set; }
+
+        public GrvBloqueioModel GrvBloqueio { get; }
         public virtual ICollection<CobrancaLegalModel> ListagemCobrancaLegal { get; set; }
 
         public virtual ICollection<CondutorEquipamentoOpcionalModel> ListagemCondutorEquipamentoOpcional { get; set; }

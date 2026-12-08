@@ -4,11 +4,6 @@ using WebZi.Plataform.Domain.DTO.Faturamento.Servico;
 using WebZi.Plataform.Domain.DTO.Servico;
 using WebZi.Plataform.Domain.DTO.Sistema;
 using WebZi.Plataform.Domain.DTO.Veiculo;
-using WebZi.Plataform.Domain.Models.Condutor;
-using WebZi.Plataform.Domain.Models.GRV;
-using WebZi.Plataform.Domain.Models.Servico;
-using WebZi.Plataform.Domain.Models.Sistema;
-
 namespace WebZi.Plataform.Domain.DTO.GRV
 {
     public class GrvDTO
@@ -167,7 +162,7 @@ namespace WebZi.Plataform.Domain.DTO.GRV
 
         // public List<ServicoAssociadoTipoVeiculoDTO> ListagemServicoAssociadoVeiculo { get; set; }
         public List<ServicoAssociadoGrvDTO> ListagemServicoGgv { get; set; }
-
+        public GrvBloqueioDTO? GrvBloqueio { get; set; }
         public string CodigoIdentificacaoCliente { get; set; }
     }
 }

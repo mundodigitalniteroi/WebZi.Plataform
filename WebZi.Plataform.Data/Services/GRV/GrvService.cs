@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Query.Internal;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using System.ServiceModel.Channels;
 using WebZi.Plataform.CrossCutting.Contacts;
 using WebZi.Plataform.CrossCutting.Documents;
 using WebZi.Plataform.CrossCutting.Linq;
@@ -48,6 +49,7 @@ using WebZi.Plataform.Domain.Models.WebServices.Boleto;
 using WebZi.Plataform.Domain.ViewModel.GGV;
 using WebZi.Plataform.Domain.ViewModel.GRV.Cadastro;
 using WebZi.Plataform.Domain.ViewModel.GRV.Pesquisa;
+using WebZi.Plataform.Domain.ViewModel.GRV.Situacao;
 using WebZi.Plataform.Domain.Views.Usuario;
 using Z.EntityFramework.Plus;
 using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
@@ -183,23 +185,6 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 .Include(x => x.ClienteCodigoIdentificacao)
                 .AsTracking()
                 .FirstOrDefaultAsync(x => x.GrvId == GrvPersistencia.IdentificadorGrv, cancellationToken: ct);
-
-            var possuiPermissaoEdicao = await _context.PerfilAcessoUsuario
-                .AsNoTracking()
-                .AnyAsync(x => x.UsuarioId == GrvPersistencia.IdentificadorUsuario
-                               && (x.PerfilAcessoId == (int)PerfisDeAcessoEnum.GrvEditProd ||
-                                   x.PerfilAcessoId == (int)PerfisDeAcessoEnum.GrvEditHomolog)
-                               && _context.SistemaPerfilAcessoSubModulos
-                                   .Any(s => (s.IdPerfilAcesso == (int)PerfisDeAcessoEnum.GrvEditProd ||
-                                              s.IdPerfilAcesso == (int)PerfisDeAcessoEnum.GrvEditHomolog)
-                                             && (s.IdSubModulo == (int)SubModuloEnum.EditarGrvProd ||
-                                                 s.IdSubModulo == (int)SubModuloEnum.EditarGrvHomolog)),
-                    cancellationToken: ct);
-
-            if (!possuiPermissaoEdicao)
-                return MensagemViewHelper.SetBadRequest(
-                    "O usuário não possui permissão para edição do GRV.");
-
             #endregion Consulta
 
             if (grv == null)
@@ -1564,6 +1549,172 @@ namespace WebZi.Plataform.Domain.Services.GRV
             return MensagemViewHelper.SetOk("Processo excluído com sucesso");
         }
 
+
+
+        public async Task<MensagemDTO> AtualizarSituacaoAsync(AtualizarSituacaoParameters parameters, CancellationToken ct = default)
+        {
+            if (parameters == null)
+            {
+                return MensagemViewHelper.SetBadRequest("Informe os dados para atualização da situação");
+            }
+
+            MensagemDTO ResultView = ValidateInputGrv(parameters.IdentificadorProcesso, parameters.IdentificadorUsuario);
+
+            if (ResultView.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
+            {
+                return ResultView;
+            }
+
+            string statusDestino = parameters.StatusId?.ToUpperTrim();
+
+            if (!new[] { "B", "C" }.Contains(statusDestino))
+            {
+                return MensagemViewHelper.SetBadRequest("Status de destino inválido. Informe 'B' (Bloqueado) ou 'C' (Cancelado)");
+            }
+
+            if (string.IsNullOrWhiteSpace(parameters.DescricaoDoMotivo))
+            {
+                return MensagemViewHelper.SetBadRequest("Informe a descrição do motivo");
+            }
+
+            GrvModel grv = await _context.Grv
+                .Include(x => x.StatusOperacao)
+                .Include(x => x.GrvBloqueio)
+                .FirstOrDefaultAsync(x => x.GrvId == parameters.IdentificadorProcesso, ct);
+
+            if (grv == null)
+            {
+                return MensagemViewHelper.SetNotFound(MensagemPadraoEnum.NaoEncontradoGrv);
+            }
+
+            string[] statusPermitidos = new[] { "V", "G", "L" };
+
+            if (!statusPermitidos.Contains(grv.StatusOperacaoId))
+            {
+                return MensagemViewHelper.SetBadRequest(
+                    $"O Status atual deste Processo não permite bloqueio/cancelamento. Status atual: {grv.StatusOperacao?.Descricao}");
+            }
+
+            bool motivoExiste = await _context.GrvBloqueioMotivos
+                .AsNoTracking()
+                .AnyAsync(x => x.IdGrvBloqueioMotivo == parameters.MotivoId, ct);
+
+            if (!motivoExiste)
+            {
+                return MensagemViewHelper.SetNotFound("Motivo de bloqueio não encontrado");
+            }
+
+            await using (IDbContextTransaction transaction = await _context.Database.BeginTransactionAsync(ct))
+            {
+                try
+                {
+                    DateTime agora = DateTime.Now;
+
+                    if (grv.GrvBloqueio != null)
+                    {
+                        grv.GrvBloqueio.IdStatusOperacaoAnterior = grv.StatusOperacaoId[0];
+                        grv.GrvBloqueio.IdGrvBloqueioMotivo = parameters.MotivoId;
+                        grv.GrvBloqueio.Motivo = parameters.DescricaoDoMotivo.Trim();
+                        grv.GrvBloqueio.IdUsuarioAlteracao = parameters.IdentificadorUsuario;
+                        grv.GrvBloqueio.DataAlteracao = agora;
+                    }
+                    else
+                    {
+                        GrvBloqueioModel bloqueio = new()
+                        {
+                            IdGrv = grv.GrvId,
+                            IdStatusOperacaoAnterior = grv.StatusOperacaoId[0],
+                            IdGrvBloqueioMotivo = parameters.MotivoId,
+                            Motivo = parameters.DescricaoDoMotivo.Trim(),
+                            IdUsuarioCadastro = parameters.IdentificadorUsuario,
+                            DataCadastro = agora
+                        };
+
+                        await _context.GrvBloqueio.AddAsync(bloqueio, ct);
+                    }
+
+                    grv.StatusOperacaoId = statusDestino;
+                    grv.UsuarioAlteracaoId = parameters.IdentificadorUsuario;
+                    grv.DataAlteracao = agora;
+
+                    await _context.SaveChangesAsync(ct);
+
+                    await transaction.CommitAsync(ct);
+                }
+                catch (Exception)
+                {
+                    await transaction.RollbackAsync(ct);
+
+                    return MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao);
+                }
+            }
+
+            return MensagemViewHelper.SetUpdateSuccess("Situação do processo atualizada com sucesso");
+        }
+
+        public async Task<MensagemDTO> ReverterSituacaoAsync(int GrvId, int UsuarioId, CancellationToken ct = default)
+        {
+            MensagemDTO ResultView = ValidateInputGrv(GrvId, UsuarioId);
+
+            if (ResultView.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
+            {
+                return ResultView;
+            }
+
+            GrvModel grv = await _context.Grv
+                .Include(x => x.StatusOperacao)
+                .Include(x => x.GrvBloqueio)
+                .FirstOrDefaultAsync(x => x.GrvId == GrvId, ct);
+
+            if (grv == null)
+            {
+                return MensagemViewHelper.SetNotFound(MensagemPadraoEnum.NaoEncontradoGrv);
+            }
+
+            if (!new[] { "B", "C" }.Contains(grv.StatusOperacaoId))
+            {
+                return MensagemViewHelper.SetBadRequest(
+                    $"O Status atual deste Processo não permite reversão de bloqueio/cancelamento. Status atual: {grv.StatusOperacao?.Descricao}");
+            }
+
+            if (grv.GrvBloqueio == null)
+            {
+                return MensagemViewHelper.SetNotFound("Registro de bloqueio/cancelamento não encontrado para este Processo");
+            }
+
+            string statusAnterior = grv.GrvBloqueio.IdStatusOperacaoAnterior.ToString().ToUpper();
+            string[] statusPermitidos = new[] { "V", "G", "L" };
+
+            if (!statusPermitidos.Contains(statusAnterior))
+            {
+                return MensagemViewHelper.SetBadRequest(
+                    $"O Status anterior ({statusAnterior}) não permite retorno. Apenas os status V, G e L são permitidos");
+            }
+
+            await using (IDbContextTransaction transaction = await _context.Database.BeginTransactionAsync(ct))
+            {
+                try
+                {
+                    grv.StatusOperacaoId = statusAnterior;
+                    grv.UsuarioAlteracaoId = UsuarioId;
+                    grv.DataAlteracao = DateTime.Now;
+
+                    _context.GrvBloqueio.Remove(grv.GrvBloqueio);
+
+                    await _context.SaveChangesAsync(ct);
+
+                    await transaction.CommitAsync(ct);
+                }
+                catch (Exception)
+                {
+                    await transaction.RollbackAsync(ct);
+
+                    return MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao);
+                }
+            }
+
+            return MensagemViewHelper.SetUpdateSuccess("Situação do processo revertida com sucesso");
+        }
         public async Task<MensagemDTO> DeleteLacresAsync(int GrvId, int UsuarioId, List<int> ListagemIdentificadorLacre,
             CancellationToken ct = default)
         {
@@ -1670,6 +1821,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 .Include(x => x.Vistoria)
                 .ThenInclude(x => x.VistoriaStatus)
                 .Include(x => x.ClienteCodigoIdentificacao)
+                .Include(x => x.GrvBloqueio)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.GrvId == GrvId, cancellationToken: ct);
         }
@@ -2152,7 +2304,30 @@ namespace WebZi.Plataform.Domain.Services.GRV
             return ResultView;
         }
 
-        public async Task<StatusOperacaoListDTO> ListStatusOperacaoAsync(CancellationToken ct = default)
+
+        public async Task<GrvBloqueioMotivosListDTO> ListagemBloqueioMotivosAsync(CancellationToken ct = default)
+        {
+            var result = await _context.GrvBloqueioMotivos
+                .Select (x => new GrvBloqueioMotivosDTO
+                {
+                    IdGrvBloqueioMotivos = x.IdGrvBloqueioMotivo,
+                    Descricao = x.Descricao
+                })
+                .OrderBy(x => x.Descricao)
+                .AsNoTracking()
+                .ToListAsync(ct);
+
+            return new GrvBloqueioMotivosListDTO
+            {
+                Listagem = result,
+                Mensagem = result?.Count > 0
+                    ? MensagemViewHelper.SetFound(result.Count)
+                    : MensagemViewHelper.SetNotFound()
+            };
+        }
+
+
+        public async Task<StatusOperacaoListDTO> ListStatusOperacaoAsync(CancellationToken ct)
         {
             StatusOperacaoListDTO ResultView = new();
 

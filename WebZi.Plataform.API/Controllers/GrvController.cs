@@ -16,6 +16,7 @@ using WebZi.Plataform.Domain.DTO.Sistema;
 using WebZi.Plataform.Domain.Services.GRV;
 using WebZi.Plataform.Domain.ViewModel.GRV.Cadastro;
 using WebZi.Plataform.Domain.ViewModel.GRV.Pesquisa;
+using WebZi.Plataform.Domain.ViewModel.GRV.Situacao;
 
 namespace WebZi.Plataform.API.Controllers
 {
@@ -707,6 +708,62 @@ namespace WebZi.Plataform.API.Controllers
                     .GetService<GrvService>()
                     .CheckAlteracaoStatusGrvAsync(IdentificadorProcesso, IdentificadorStatusOperacao,
                         IdentificadorUsuario);
+
+                return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
+            }
+            catch (Exception ex)
+            {
+                ResultView = MensagemViewHelper.SetInternalServerError(ex);
+
+                return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
+            }
+        }
+
+        [HttpPut("AtualizarSituacao")]
+        [IgnoreAntiforgeryToken]
+        public async Task<ActionResult<MensagemDTO>> AtualizarSituacao([FromBody] AtualizarSituacaoParameters parameters,
+            CancellationToken ct = default)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            MensagemDTO ResultView;
+
+            try
+            {
+                ResultView = await _provider
+                    .GetService<GrvService>()
+                    .AtualizarSituacaoAsync(parameters, ct);
+
+                return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
+            }
+            catch (Exception ex)
+            {
+                ResultView = MensagemViewHelper.SetInternalServerError(ex);
+
+                return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
+            }
+        }
+
+        [HttpPut("ReverterSituacao")]
+        [IgnoreAntiforgeryToken]
+        public async Task<ActionResult<MensagemDTO>> ReverterSituacao(int IdentificadorProcesso,
+            int IdentificadorUsuario, CancellationToken ct = default)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            MensagemDTO ResultView;
+
+            try
+            {
+                ResultView = await _provider
+                    .GetService<GrvService>()
+                    .ReverterSituacaoAsync(IdentificadorProcesso, IdentificadorUsuario, ct);
 
                 return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
             }

@@ -538,7 +538,7 @@ namespace WebZi.Plataform.API.Controllers
 
         [HttpGet("ListarStatusOperacao")]
         // TODO: [Authorize]
-        public async Task<ActionResult<StatusOperacaoListDTO>> ListarStatusOperacao()
+        public async Task<ActionResult<StatusOperacaoListDTO>> ListarStatusOperacao(CancellationToken ct)
         {
             if (!ModelState.IsValid)
             {
@@ -551,7 +551,34 @@ namespace WebZi.Plataform.API.Controllers
             {
                 ResultView = await _provider
                     .GetService<GrvService>()
-                    .ListStatusOperacaoAsync();
+                    .ListStatusOperacaoAsync(ct);
+
+                return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
+            }
+            catch (Exception ex)
+            {
+                ResultView.Mensagem = MensagemViewHelper.SetInternalServerError(ex);
+
+                return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
+            }
+        }
+
+        [HttpGet("ListarBloqueioMotivos")]
+        // TODO: [Authorize]
+        public async Task<ActionResult<GrvBloqueioMotivosListDTO>> ListarBloqueioMotivos(CancellationToken ct)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            GrvBloqueioMotivosListDTO ResultView = new();
+
+            try
+            {
+                ResultView = await _provider
+                    .GetService<GrvService>()
+                    .ListagemBloqueioMotivosAsync(ct);
 
                 return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
             }
