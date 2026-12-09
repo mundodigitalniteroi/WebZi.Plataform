@@ -958,199 +958,205 @@ namespace WebZi.Plataform.Data.Services.Atendimento
             GrvModel Grv = null;
             try
             {
-            #region Consultas
-
-            Grv = await _context.Grv
-                .Include(x => x.Cliente)
-                .Include(x => x.Deposito)
-                .Where(x => x.GrvId == AtendimentoInput.IdentificadorProcesso)
-                .AsNoTracking()
-                .FirstOrDefaultAsync(cancellationToken: ct);
-
-            DateTime DataHoraPorDeposito = new DepositoService(_context)
-                .GetDataHoraPorDeposito(Grv.DepositoId);
-
-            #endregion Consultas
-
-            #region Dados do Atendimento
-
-            AtendimentoModel Atendimento = new()
-            {
-                GrvId = AtendimentoInput.IdentificadorProcesso,
-
-                QualificacaoResponsavelId = AtendimentoInput.IdentificadorQualificacaoResponsavel,
-
-                UsuarioCadastroId = AtendimentoInput.IdentificadorUsuario,
-
-                DataHoraInicioAtendimento = AtendimentoInput.DataHoraInicioAtendimento,
-
-                DataCadastro = DataHoraPorDeposito,
-
-                ResponsavelNome = AtendimentoInput.ResponsavelNome.ToUpperTrim(),
-
-                ResponsavelDocumento = AtendimentoInput.ResponsavelDocumento.Replace(".", "").Replace("/", "")
-                    .Replace("-", ""),
-
-                ResponsavelCnh = AtendimentoInput.ResponsavelCNH,
-
-                ResponsavelEndereco = AtendimentoInput.ResponsavelEndereco.ToUpperTrim(),
-
-                ResponsavelNumero = AtendimentoInput.ResponsavelNumero.ToUpperTrim(),
-
-                ResponsavelComplemento = AtendimentoInput.ResponsavelComplemento.ToUpperTrim(),
-
-                ResponsavelBairro = AtendimentoInput.ResponsavelBairro.ToUpperTrim(),
-
-                ResponsavelMunicipio = AtendimentoInput.ResponsavelMunicipio.ToUpperTrim(),
-
-                ResponsavelUF = AtendimentoInput.ResponsavelUF.ToUpperTrim(),
-
-                ResponsavelCEP = AtendimentoInput.ResponsavelCEP.Replace("-", ""),
-
-                ResponsavelDDD = AtendimentoInput.ResponsavelDDD,
-
-                ResponsavelTelefone = AtendimentoInput.ResponsavelTelefone.Replace("-", ""),
-
-                ProprietarioNome = AtendimentoInput.ProprietarioNome.ToUpperTrim(),
-
-                ProprietarioTipoDocumentoId = AtendimentoInput.IdentificadorProprietarioTipoDocumento,
-
-                ProprietarioDocumento = AtendimentoInput.ProprietarioDocumento,
-
-                ProprietarioEndereco = AtendimentoInput.ProprietarioEndereco.ToUpperTrim(),
-
-                ProprietarioNumero = AtendimentoInput.ProprietarioNumero.ToUpperTrim(),
-
-                ProprietarioComplemento = AtendimentoInput.ProprietarioComplemento.ToUpperTrim(),
-
-                ProprietarioBairro = AtendimentoInput.ProprietarioBairro.ToUpperTrim(),
-
-                ProprietarioMunicipio = AtendimentoInput.ProprietarioMunicipio.ToUpperTrim(),
-
-                ProprietarioUF = AtendimentoInput.ProprietarioUF.ToUpperTrim(),
-
-                ProprietarioCEP = AtendimentoInput.ProprietarioCEP.Replace("-", ""),
-
-                ProprietarioDDD = AtendimentoInput.ProprietarioDDD,
-
-                ProprietarioTelefone = AtendimentoInput.ProprietarioTelefone.Replace("-", ""),
-                FormaLiberacao = null,
-                FormaLiberacaoCNH = null,
-                FormaLiberacaoCPF = null,
-                FormaLiberacaoNome = null,
-                FormaLiberacaoPlaca = null
-            };
-
-            if (Grv.Cliente.FlagEmissaoNotaFiscal == "S")
-            {
-                Atendimento.NotaFiscalNome = AtendimentoInput.NotaFiscalNome.ToUpperTrim();
-
-                Atendimento.NotaFiscalDocumento = AtendimentoInput.NotaFiscalDocumento.Replace(".", "").Replace("/", "")
-                    .Replace("-", "");
-
-                Atendimento.NotaFiscalEndereco = AtendimentoInput.NotaFiscalEndereco.ToUpperTrim();
-
-                Atendimento.NotaFiscalNumero = AtendimentoInput.NotaFiscalNumero.ToUpperTrim();
-
-                Atendimento.NotaFiscalComplemento = AtendimentoInput.NotaFiscalComplemento.ToUpperTrim();
-
-                Atendimento.NotaFiscalBairro = AtendimentoInput.NotaFiscalBairro.ToUpperTrim();
-
-                Atendimento.NotaFiscalMunicipio = AtendimentoInput.NotaFiscalMunicipio.ToUpperTrim();
-
-                Atendimento.NotaFiscalUF = AtendimentoInput.NotaFiscalUF.ToUpperTrim();
-
-                Atendimento.NotaFiscalCEP = AtendimentoInput.NotaFiscalCEP.Replace("-", "");
-
-                Atendimento.NotaFiscalDDD = AtendimentoInput.NotaFiscalDDD;
-
-                Atendimento.NotaFiscalTelefone = AtendimentoInput.NotaFiscalTelefone.Replace("-", "");
-
-                Atendimento.NotaFiscalEmail = AtendimentoInput.NotaFiscalEmail.ToLowerTrim();
-
-                Atendimento.NotaFiscalInscricaoMunicipal = AtendimentoInput.NotaFiscalInscricaoMunicipal.ToUpperTrim();
-            }
-
-            #endregion Dados do Atendimento
-
-            bool flagRetroativa = AtendimentoInput.FlagPermissaoDataRetroativaFaturamento?.ToUpper() == "S";
-
-            CalculoFaturamentoParametroModel ParametrosCalculoFaturamento =
-                await ConfigParametrosCalculoFaturamentoAsync(Grv, AtendimentoInput.IdentificadorTipoMeioCobranca,
-                    AtendimentoInput.IdentificadorUsuario, DataHoraPorDeposito, AtendimentoInput.Descontos,
-                    flagRetroativa, AtendimentoInput.DataRetroativa);
-
-            AtendimentoCadastroDTO ResultView = new();
-
-            FaturamentoModel Faturamento = new();
-
-            CalculoDiariasModel CalculoDiarias = new();
-
-            await using (var transaction = await _context.Database.BeginTransactionAsync(ct))
-            {
-                try
-                {
-                    await _context.Atendimento.AddAsync(Atendimento, ct);
-
-                    await _context.SaveChangesAsync(ct);
-
-                    var faturamentoService = _provider?.GetService<FaturamentoService>();
-
-                    (Faturamento, CalculoDiarias) = await faturamentoService
-                        .FaturarAsync(ParametrosCalculoFaturamento, ct);
-
-
-                    UpdateStatusERP(ParametrosCalculoFaturamento.ClienteDeposito, Faturamento, Atendimento);
-
-                    await CreateLiberacaoLeilaoAsync(ParametrosCalculoFaturamento, ct);
-
-                    await UpdateGrv(ParametrosCalculoFaturamento, ct);
-
-                    await _context.SaveChangesAsync(ct);
-                    await transaction.CommitAsync(ct);
-
-                    ResultView.IdentificadorAtendimento = Atendimento.AtendimentoId;
-                }
-                catch (Exception)
-                {
-                    await transaction.RollbackAsync(CancellationToken.None);
-                    throw;
-                }
-            }
-            await CreateFotoResponsavel(Atendimento.AtendimentoId, AtendimentoInput.IdentificadorUsuario,
-                    AtendimentoInput.ResponsavelFoto, ct: ct);
-
-            List<TabelaGenericaModel> ListagemTipoCobranca = await new TabelaGenericaService(_context)
-                .ListAsync("FAT_TIPO_COBRANCA");
-
-            ResultView.Faturamento = _mapper.Map<FaturamentoCadastroDTO>(Faturamento);
-
-            ResultView.Faturamento.ListagemServico =
-                _mapper.Map<List<FaturamentoCadastroComposicaoDTO>>(Faturamento.ListagemFaturamentoComposicao);
-
-            FaturamentoServicoTipoVeiculoModel FaturamentoServicoTipoVeiculo = new();
-
-            foreach (var item in ResultView.Faturamento.ListagemServico)
-            {
-                FaturamentoServicoTipoVeiculo = _context.FaturamentoServicoTipoVeiculo
-                    .Include(x => x.FaturamentoServicoAssociado)
+                #region Consultas
+
+                Grv = await _context.Grv
+                    .Include(x => x.Cliente)
+                    .Include(x => x.Deposito)
+                    .Where(x => x.GrvId == AtendimentoInput.IdentificadorProcesso)
                     .AsNoTracking()
-                    .FirstOrDefault(x =>
-                        x.FaturamentoServicoTipoVeiculoId == item.IdentificadorFaturamentoServicoTipoVeiculo);
+                    .FirstOrDefaultAsync(cancellationToken: ct);
 
-                item.DescricaoTipoServico = ListagemTipoCobranca.Where(x => x.ValorCadastro == item.TipoServico)
-                    .FirstOrDefault().Descricao;
+                DateTime DataHoraPorDeposito = new DepositoService(_context)
+                    .GetDataHoraPorDeposito(Grv.DepositoId);
 
-                item.NomeServico = FaturamentoServicoTipoVeiculo.FaturamentoServicoAssociado.Descricao;
+                #endregion Consultas
 
-                item.DataVigenciaInicial =
-                    FaturamentoServicoTipoVeiculo.FaturamentoServicoAssociado.DataVigenciaInicial;
+                #region Dados do Atendimento
 
-                item.DataVigenciaFinal = FaturamentoServicoTipoVeiculo.FaturamentoServicoAssociado.DataVigenciaFinal;
-            }
-            ResultView.Mensagem = MensagemViewHelper.SetCreateSuccess();
+                AtendimentoModel Atendimento = new()
+                {
+                    GrvId = AtendimentoInput.IdentificadorProcesso,
 
-            return ResultView;
+                    QualificacaoResponsavelId = AtendimentoInput.IdentificadorQualificacaoResponsavel,
+
+                    UsuarioCadastroId = AtendimentoInput.IdentificadorUsuario,
+
+                    DataHoraInicioAtendimento = AtendimentoInput.DataHoraInicioAtendimento,
+
+                    DataCadastro = DataHoraPorDeposito,
+
+                    ResponsavelNome = AtendimentoInput.ResponsavelNome.ToUpperTrim(),
+
+                    ResponsavelDocumento = AtendimentoInput.ResponsavelDocumento?.Replace(".", "").Replace("/", "")
+                        .Replace("-", ""),
+
+                    ResponsavelCnh = AtendimentoInput.ResponsavelCNH,
+
+                    ResponsavelEndereco = AtendimentoInput.ResponsavelEndereco.ToUpperTrim(),
+
+                    ResponsavelNumero = AtendimentoInput.ResponsavelNumero.ToUpperTrim(),
+
+                    ResponsavelComplemento = AtendimentoInput.ResponsavelComplemento.ToUpperTrim(),
+
+                    ResponsavelBairro = AtendimentoInput.ResponsavelBairro.ToUpperTrim(),
+
+                    ResponsavelMunicipio = AtendimentoInput.ResponsavelMunicipio.ToUpperTrim(),
+
+                    ResponsavelUF = AtendimentoInput.ResponsavelUF.ToUpperTrim(),
+
+                    ResponsavelCEP = AtendimentoInput.ResponsavelCEP?.Replace("-", ""),
+
+                    ResponsavelDDD = AtendimentoInput.ResponsavelDDD,
+
+                    ResponsavelTelefone = AtendimentoInput.ResponsavelTelefone?.Replace("-", ""),
+
+                    ProprietarioNome = AtendimentoInput.ProprietarioNome.ToUpperTrim(),
+
+                    ProprietarioTipoDocumentoId = AtendimentoInput.IdentificadorProprietarioTipoDocumento,
+
+                    ProprietarioDocumento = AtendimentoInput.ProprietarioDocumento,
+
+                    ProprietarioEndereco = AtendimentoInput.ProprietarioEndereco.ToUpperTrim(),
+
+                    ProprietarioNumero = AtendimentoInput.ProprietarioNumero.ToUpperTrim(),
+
+                    ProprietarioComplemento = AtendimentoInput.ProprietarioComplemento.ToUpperTrim(),
+
+                    ProprietarioBairro = AtendimentoInput.ProprietarioBairro.ToUpperTrim(),
+
+                    ProprietarioMunicipio = AtendimentoInput.ProprietarioMunicipio.ToUpperTrim(),
+
+                    ProprietarioUF = AtendimentoInput.ProprietarioUF.ToUpperTrim(),
+
+                    ProprietarioCEP = AtendimentoInput.ProprietarioCEP?.Replace("-", ""),
+
+                    ProprietarioDDD = AtendimentoInput.ProprietarioDDD,
+
+                    ProprietarioTelefone = AtendimentoInput.ProprietarioTelefone?.Replace("-", ""),
+                    FormaLiberacao = null,
+                    FormaLiberacaoCNH = null,
+                    FormaLiberacaoCPF = null,
+                    FormaLiberacaoNome = null,
+                    FormaLiberacaoPlaca = null
+                };
+
+                if (Grv.Cliente.FlagEmissaoNotaFiscal == "S")
+                {
+                    Atendimento.NotaFiscalNome = AtendimentoInput.NotaFiscalNome.ToUpperTrim();
+
+                    Atendimento.NotaFiscalDocumento = AtendimentoInput.NotaFiscalDocumento?.Replace(".", "").Replace("/", "")
+                        .Replace("-", "");
+
+                    Atendimento.NotaFiscalEndereco = AtendimentoInput.NotaFiscalEndereco.ToUpperTrim();
+
+                    Atendimento.NotaFiscalNumero = AtendimentoInput.NotaFiscalNumero.ToUpperTrim();
+
+                    Atendimento.NotaFiscalComplemento = AtendimentoInput.NotaFiscalComplemento.ToUpperTrim();
+
+                    Atendimento.NotaFiscalBairro = AtendimentoInput.NotaFiscalBairro.ToUpperTrim();
+
+                    Atendimento.NotaFiscalMunicipio = AtendimentoInput.NotaFiscalMunicipio.ToUpperTrim();
+
+                    Atendimento.NotaFiscalUF = AtendimentoInput.NotaFiscalUF.ToUpperTrim();
+
+                    Atendimento.NotaFiscalCEP = AtendimentoInput.NotaFiscalCEP?.Replace("-", "");
+
+                    Atendimento.NotaFiscalDDD = AtendimentoInput.NotaFiscalDDD;
+
+                    Atendimento.NotaFiscalTelefone = AtendimentoInput.NotaFiscalTelefone?.Replace("-", "");
+
+                    Atendimento.NotaFiscalEmail = AtendimentoInput.NotaFiscalEmail.ToLowerTrim();
+
+                    Atendimento.NotaFiscalInscricaoMunicipal = AtendimentoInput.NotaFiscalInscricaoMunicipal.ToUpperTrim();
+                }
+
+                #endregion Dados do Atendimento
+
+                bool flagRetroativa = AtendimentoInput.FlagPermissaoDataRetroativaFaturamento?.ToUpper() == "S";
+
+                CalculoFaturamentoParametroModel ParametrosCalculoFaturamento =
+                    await ConfigParametrosCalculoFaturamentoAsync(Grv, AtendimentoInput.IdentificadorTipoMeioCobranca,
+                        AtendimentoInput.IdentificadorUsuario, DataHoraPorDeposito, AtendimentoInput.Descontos,
+                        flagRetroativa, AtendimentoInput.DataRetroativa);
+
+                AtendimentoCadastroDTO ResultView = new();
+
+                FaturamentoModel Faturamento = new();
+
+                CalculoDiariasModel CalculoDiarias = new();
+
+                await using (var transaction = await _context.Database.BeginTransactionAsync(ct))
+                {
+                    try
+                    {
+                        await _context.Atendimento.AddAsync(Atendimento, ct);
+
+                        await _context.SaveChangesAsync(ct);
+
+                        var faturamentoService = _provider?.GetService<FaturamentoService>();
+
+                        (Faturamento, CalculoDiarias) = await faturamentoService
+                            .FaturarAsync(ParametrosCalculoFaturamento, ct);
+
+
+                        UpdateStatusERP(ParametrosCalculoFaturamento.ClienteDeposito, Faturamento, Atendimento);
+
+                        await CreateLiberacaoLeilaoAsync(ParametrosCalculoFaturamento, ct);
+
+                        await UpdateGrv(ParametrosCalculoFaturamento, ct);
+
+                        await _context.SaveChangesAsync(ct);
+                        await transaction.CommitAsync(ct);
+
+                        ResultView.IdentificadorAtendimento = Atendimento.AtendimentoId;
+                    }
+                    catch (Exception)
+                    {
+                        await transaction.RollbackAsync(CancellationToken.None);
+                        throw;
+                    }
+                }
+                await CreateFotoResponsavel(Atendimento.AtendimentoId, AtendimentoInput.IdentificadorUsuario,
+                        AtendimentoInput.ResponsavelFoto, ct: ct);
+
+                List<TabelaGenericaModel> ListagemTipoCobranca = await new TabelaGenericaService(_context)
+                    .ListAsync("FAT_TIPO_COBRANCA");
+
+                ResultView.Faturamento = _mapper.Map<FaturamentoCadastroDTO>(Faturamento);
+
+                ResultView.Faturamento.ListagemServico =
+                    _mapper.Map<List<FaturamentoCadastroComposicaoDTO>>(Faturamento.ListagemFaturamentoComposicao);
+
+                FaturamentoServicoTipoVeiculoModel FaturamentoServicoTipoVeiculo = new();
+
+                if (ResultView.Faturamento?.ListagemServico != null)
+                {
+                    foreach (var item in ResultView.Faturamento.ListagemServico)
+                    {
+                        FaturamentoServicoTipoVeiculo = _context.FaturamentoServicoTipoVeiculo
+                            .Include(x => x.FaturamentoServicoAssociado)
+                            .AsNoTracking()
+                            .FirstOrDefault(x =>
+                                x.FaturamentoServicoTipoVeiculoId == item.IdentificadorFaturamentoServicoTipoVeiculo);
+
+                        item.DescricaoTipoServico = ListagemTipoCobranca.Where(x => x.ValorCadastro == item.TipoServico)
+                            .FirstOrDefault()?.Descricao;
+
+                        if (FaturamentoServicoTipoVeiculo?.FaturamentoServicoAssociado != null)
+                        {
+                            item.NomeServico = FaturamentoServicoTipoVeiculo.FaturamentoServicoAssociado.Descricao;
+
+                            item.DataVigenciaInicial =
+                                FaturamentoServicoTipoVeiculo.FaturamentoServicoAssociado.DataVigenciaInicial;
+
+                            item.DataVigenciaFinal = FaturamentoServicoTipoVeiculo.FaturamentoServicoAssociado.DataVigenciaFinal;
+                        }
+                    }
+                }
+                ResultView.Mensagem = MensagemViewHelper.SetCreateSuccess();
+
+                return ResultView;
             }
             catch (Exception ex)
             {
@@ -1371,192 +1377,192 @@ namespace WebZi.Plataform.Data.Services.Atendimento
             string numeroFormularioGrv = null;
             try
             {
-            MensagemDTO ResultView = new();
+                MensagemDTO ResultView = new();
 
-            #region Consultas
+                #region Consultas
 
-            AtendimentoModel Atendimento = await _context.Atendimento
-                .Where(x => x.AtendimentoId == Parameters.IdentificadorAtendimento)
-                .AsTracking()
-                .FirstOrDefaultAsync(cancellationToken: ct);
-
-            if (Atendimento == null)
-            {
-                return MensagemViewHelper.SetNotFound("Atendimento não encontrado");
-            }
-
-            var grvInfo = await _context.Grv
-                .AsNoTracking()
-                .Where(x => x.GrvId == Parameters.IdentificadorProcesso)
-                .Select(x => new
-                {
-                    x.NumeroFormularioGrv,
-                    x.Cliente.FlagEmissaoNotaFiscal
-                })
-                .FirstOrDefaultAsync(cancellationToken: ct);
-
-            numeroFormularioGrv = grvInfo?.NumeroFormularioGrv;
-
-            #endregion Consultas
-
-            #region Dados do Atendimento
-
-            Atendimento.GrvId = Parameters.IdentificadorProcesso;
-            Atendimento.QualificacaoResponsavelId = Parameters.IdentificadorQualificacaoResponsavel;
-            Atendimento.UsuarioAlteracaoId = Parameters.IdentificadorUsuario;
-            Atendimento.ResponsavelNome = Parameters.ResponsavelNome.ToUpperTrim();
-            Atendimento.ResponsavelDocumento = Parameters.ResponsavelDocumento.Replace(".", "")
-                .Replace("/", "")
-                .Replace("-", "");
-            Atendimento.ResponsavelCnh = Parameters.ResponsavelCNH;
-            Atendimento.ResponsavelEndereco = Parameters.ResponsavelEndereco.ToUpperTrim();
-            Atendimento.ResponsavelNumero = Parameters.ResponsavelNumero.ToUpperTrim();
-            Atendimento.ResponsavelComplemento = Parameters.ResponsavelComplemento.ToUpperTrim();
-            Atendimento.ResponsavelBairro = Parameters.ResponsavelBairro.ToUpperTrim();
-            Atendimento.ResponsavelMunicipio = Parameters.ResponsavelMunicipio.ToUpperTrim();
-            Atendimento.ResponsavelUF = Parameters.ResponsavelUF.ToUpperTrim();
-            Atendimento.ResponsavelCEP = Parameters.ResponsavelCEP.Replace("-", "");
-            Atendimento.ResponsavelDDD = Parameters.ResponsavelDDD ?? "";
-            Atendimento.ResponsavelTelefone = Parameters.ResponsavelTelefone?.Replace("-", "") ?? "";
-            Atendimento.ProprietarioNome = Parameters.ProprietarioNome.ToUpperTrim();
-            Atendimento.ProprietarioTipoDocumentoId = Parameters.IdentificadorProprietarioTipoDocumento;
-            Atendimento.ProprietarioDocumento = Parameters.ProprietarioDocumento;
-            Atendimento.ProprietarioEndereco = Parameters.ProprietarioEndereco.ToUpperTrim();
-            Atendimento.ProprietarioNumero = Parameters.ProprietarioNumero.ToUpperTrim();
-            Atendimento.ProprietarioComplemento = Parameters.ProprietarioComplemento.ToUpperTrim();
-            Atendimento.ProprietarioBairro = Parameters.ProprietarioBairro.ToUpperTrim();
-            Atendimento.ProprietarioMunicipio = Parameters.ProprietarioMunicipio.ToUpperTrim();
-            Atendimento.ProprietarioUF = Parameters.ProprietarioUF.ToUpperTrim();
-            Atendimento.ProprietarioCEP = Parameters.ProprietarioCEP.Replace("-", "");
-            Atendimento.ProprietarioDDD = Parameters.ProprietarioDDD;
-            Atendimento.ProprietarioTelefone = Parameters.ProprietarioTelefone.Replace("-", "");
-            Atendimento.FormaLiberacao = Parameters.FormaLiberacao.ToUpperTrim();
-            Atendimento.FormaLiberacaoCNH = Parameters.FormaLiberacaoCNH;
-            Atendimento.FormaLiberacaoCPF = Parameters.FormaLiberacaoCPF.Replace(".", "").Replace(";", "")
-                .Replace("-", "");
-            Atendimento.FormaLiberacaoNome = Parameters.FormaLiberacaoNome.ToUpperTrim();
-            Atendimento.FormaLiberacaoPlaca = Parameters.FormaLiberacaoPlaca.Replace("-", "").ToUpperTrim();
-            if (grvInfo?.FlagEmissaoNotaFiscal == "S")
-            {
-                Atendimento.NotaFiscalNome = Parameters.NotaFiscalNome.ToUpperTrim();
-                Atendimento.NotaFiscalDocumento = Parameters.NotaFiscalDocumento.Replace(".", "")
-                    .Replace("/", "")
-                    .Replace("-", "");
-                Atendimento.NotaFiscalEndereco = Parameters.NotaFiscalEndereco.ToUpperTrim();
-                Atendimento.NotaFiscalNumero = Parameters.NotaFiscalNumero.ToUpperTrim();
-                Atendimento.NotaFiscalComplemento = Parameters.NotaFiscalComplemento.ToUpperTrim();
-                Atendimento.NotaFiscalBairro = Parameters.NotaFiscalBairro.ToUpperTrim();
-                Atendimento.NotaFiscalMunicipio = Parameters.NotaFiscalMunicipio.ToUpperTrim();
-                Atendimento.NotaFiscalUF = Parameters.NotaFiscalUF.ToUpperTrim();
-                Atendimento.NotaFiscalCEP = Parameters.NotaFiscalCEP.Replace("-", "");
-                Atendimento.NotaFiscalDDD = Parameters.NotaFiscalDDD;
-                Atendimento.NotaFiscalTelefone = Parameters.NotaFiscalTelefone.Replace("-", "");
-                Atendimento.NotaFiscalEmail = Parameters.NotaFiscalEmail.ToLowerTrim();
-                Atendimento.NotaFiscalInscricaoMunicipal =
-                    Parameters.NotaFiscalInscricaoMunicipal.ToUpperTrim();
-            }
-
-            Atendimento.DataAlteracao = DateTime.Now;
-
-            #endregion Dados do Atendimento
-
-            #region Equipamentos Opcionais
-            if (Parameters.ListagemEquipamentoOpcional != null && Parameters.ListagemEquipamentoOpcional.Count > 0)
-            {
-                List<CondutorEquipamentoOpcionalModel> equipamentosExistentes = await _context.CondutorEquipamentoOpcional
-                    .Where(e => e.GrvId == Parameters.IdentificadorProcesso)
+                AtendimentoModel Atendimento = await _context.Atendimento
+                    .Where(x => x.AtendimentoId == Parameters.IdentificadorAtendimento)
                     .AsTracking()
-                    .ToListAsync(cancellationToken: ct);
+                    .FirstOrDefaultAsync(cancellationToken: ct);
 
-                // Remover equipamentos que não estão na entrada
-                List<CondutorEquipamentoOpcionalModel> equipamentosRemover = equipamentosExistentes
-                    .Where(e => Parameters.ListagemEquipamentoOpcional.All(i =>
-                        i.IdentificadorEquipamentoOpcional != e.EquipamentoOpcionalId))
-                    .ToList();
-
-                if (equipamentosRemover.Count > 0)
+                if (Atendimento == null)
                 {
-                    _context.CondutorEquipamentoOpcional.RemoveRange(equipamentosRemover);
+                    return MensagemViewHelper.SetNotFound("Atendimento não encontrado");
                 }
 
-                foreach (EquipamentoOpcionalParameters item in Parameters.ListagemEquipamentoOpcional)
-                {
-                    CondutorEquipamentoOpcionalModel equipamentoExistente = equipamentosExistentes
-                        .FirstOrDefault(e => e.EquipamentoOpcionalId == item.IdentificadorEquipamentoOpcional);
-
-                    if (equipamentoExistente != null)
+                var grvInfo = await _context.Grv
+                    .AsNoTracking()
+                    .Where(x => x.GrvId == Parameters.IdentificadorProcesso)
+                    .Select(x => new
                     {
-                        equipamentoExistente.FlagPossuiEquipamento = item.FlagPossuiEquipamento;
-                        equipamentoExistente.UsuarioAlteracaoId = Parameters.IdentificadorUsuario;
-                        equipamentoExistente.DataAtualizacao = DateTime.Now;
+                        x.NumeroFormularioGrv,
+                        x.Cliente.FlagEmissaoNotaFiscal
+                    })
+                    .FirstOrDefaultAsync(cancellationToken: ct);
 
-                        if (item.FlagPossuiEquipamento == "S")
+                numeroFormularioGrv = grvInfo?.NumeroFormularioGrv;
+
+                #endregion Consultas
+
+                #region Dados do Atendimento
+
+                Atendimento.GrvId = Parameters.IdentificadorProcesso;
+                Atendimento.QualificacaoResponsavelId = Parameters.IdentificadorQualificacaoResponsavel;
+                Atendimento.UsuarioAlteracaoId = Parameters.IdentificadorUsuario;
+                Atendimento.ResponsavelNome = Parameters.ResponsavelNome.ToUpperTrim();
+                Atendimento.ResponsavelDocumento = Parameters.ResponsavelDocumento?.Replace(".", "")
+                    .Replace("/", "")
+                    .Replace("-", "");
+                Atendimento.ResponsavelCnh = Parameters.ResponsavelCNH;
+                Atendimento.ResponsavelEndereco = Parameters.ResponsavelEndereco.ToUpperTrim();
+                Atendimento.ResponsavelNumero = Parameters.ResponsavelNumero.ToUpperTrim();
+                Atendimento.ResponsavelComplemento = Parameters.ResponsavelComplemento.ToUpperTrim();
+                Atendimento.ResponsavelBairro = Parameters.ResponsavelBairro.ToUpperTrim();
+                Atendimento.ResponsavelMunicipio = Parameters.ResponsavelMunicipio.ToUpperTrim();
+                Atendimento.ResponsavelUF = Parameters.ResponsavelUF.ToUpperTrim();
+                Atendimento.ResponsavelCEP = Parameters.ResponsavelCEP?.Replace("-", "");
+                Atendimento.ResponsavelDDD = Parameters.ResponsavelDDD ?? "";
+                Atendimento.ResponsavelTelefone = Parameters.ResponsavelTelefone?.Replace("-", "") ?? "";
+                Atendimento.ProprietarioNome = Parameters.ProprietarioNome.ToUpperTrim();
+                Atendimento.ProprietarioTipoDocumentoId = Parameters.IdentificadorProprietarioTipoDocumento;
+                Atendimento.ProprietarioDocumento = Parameters.ProprietarioDocumento;
+                Atendimento.ProprietarioEndereco = Parameters.ProprietarioEndereco.ToUpperTrim();
+                Atendimento.ProprietarioNumero = Parameters.ProprietarioNumero.ToUpperTrim();
+                Atendimento.ProprietarioComplemento = Parameters.ProprietarioComplemento.ToUpperTrim();
+                Atendimento.ProprietarioBairro = Parameters.ProprietarioBairro.ToUpperTrim();
+                Atendimento.ProprietarioMunicipio = Parameters.ProprietarioMunicipio.ToUpperTrim();
+                Atendimento.ProprietarioUF = Parameters.ProprietarioUF.ToUpperTrim();
+                Atendimento.ProprietarioCEP = Parameters.ProprietarioCEP?.Replace("-", "");
+                Atendimento.ProprietarioDDD = Parameters.ProprietarioDDD;
+                Atendimento.ProprietarioTelefone = Parameters.ProprietarioTelefone?.Replace("-", "");
+                Atendimento.FormaLiberacao = Parameters.FormaLiberacao.ToUpperTrim();
+                Atendimento.FormaLiberacaoCNH = Parameters.FormaLiberacaoCNH;
+                Atendimento.FormaLiberacaoCPF = Parameters.FormaLiberacaoCPF?.Replace(".", "").Replace(";", "")
+                    .Replace("-", "");
+                Atendimento.FormaLiberacaoNome = Parameters.FormaLiberacaoNome.ToUpperTrim();
+                Atendimento.FormaLiberacaoPlaca = Parameters.FormaLiberacaoPlaca?.Replace("-", "").ToUpperTrim();
+                if (grvInfo?.FlagEmissaoNotaFiscal == "S")
+                {
+                    Atendimento.NotaFiscalNome = Parameters.NotaFiscalNome.ToUpperTrim();
+                    Atendimento.NotaFiscalDocumento = Parameters.NotaFiscalDocumento?.Replace(".", "")
+                        .Replace("/", "")
+                        .Replace("-", "");
+                    Atendimento.NotaFiscalEndereco = Parameters.NotaFiscalEndereco.ToUpperTrim();
+                    Atendimento.NotaFiscalNumero = Parameters.NotaFiscalNumero.ToUpperTrim();
+                    Atendimento.NotaFiscalComplemento = Parameters.NotaFiscalComplemento.ToUpperTrim();
+                    Atendimento.NotaFiscalBairro = Parameters.NotaFiscalBairro.ToUpperTrim();
+                    Atendimento.NotaFiscalMunicipio = Parameters.NotaFiscalMunicipio.ToUpperTrim();
+                    Atendimento.NotaFiscalUF = Parameters.NotaFiscalUF.ToUpperTrim();
+                    Atendimento.NotaFiscalCEP = Parameters.NotaFiscalCEP?.Replace("-", "");
+                    Atendimento.NotaFiscalDDD = Parameters.NotaFiscalDDD;
+                    Atendimento.NotaFiscalTelefone = Parameters.NotaFiscalTelefone?.Replace("-", "");
+                    Atendimento.NotaFiscalEmail = Parameters.NotaFiscalEmail.ToLowerTrim();
+                    Atendimento.NotaFiscalInscricaoMunicipal =
+                        Parameters.NotaFiscalInscricaoMunicipal.ToUpperTrim();
+                }
+
+                Atendimento.DataAlteracao = DateTime.Now;
+
+                #endregion Dados do Atendimento
+
+                #region Equipamentos Opcionais
+                if (Parameters.ListagemEquipamentoOpcional != null && Parameters.ListagemEquipamentoOpcional.Count > 0)
+                {
+                    List<CondutorEquipamentoOpcionalModel> equipamentosExistentes = await _context.CondutorEquipamentoOpcional
+                        .Where(e => e.GrvId == Parameters.IdentificadorProcesso)
+                        .AsTracking()
+                        .ToListAsync(cancellationToken: ct);
+
+                    // Remover equipamentos que não estão na entrada
+                    List<CondutorEquipamentoOpcionalModel> equipamentosRemover = equipamentosExistentes
+                        .Where(e => Parameters.ListagemEquipamentoOpcional.All(i =>
+                            i.IdentificadorEquipamentoOpcional != e.EquipamentoOpcionalId))
+                        .ToList();
+
+                    if (equipamentosRemover.Count > 0)
+                    {
+                        _context.CondutorEquipamentoOpcional.RemoveRange(equipamentosRemover);
+                    }
+
+                    foreach (EquipamentoOpcionalParameters item in Parameters.ListagemEquipamentoOpcional)
+                    {
+                        CondutorEquipamentoOpcionalModel equipamentoExistente = equipamentosExistentes
+                            .FirstOrDefault(e => e.EquipamentoOpcionalId == item.IdentificadorEquipamentoOpcional);
+
+                        if (equipamentoExistente != null)
                         {
-                            equipamentoExistente.FlagEquipamentoAvariado = item.FlagEquipamentoAvariado;
-                            equipamentoExistente.CodigoAvaria = item.IdentificadorTipoAvaria;
+                            equipamentoExistente.FlagPossuiEquipamento = item.FlagPossuiEquipamento;
+                            equipamentoExistente.UsuarioAlteracaoId = Parameters.IdentificadorUsuario;
+                            equipamentoExistente.DataAtualizacao = DateTime.Now;
+
+                            if (item.FlagPossuiEquipamento == "S")
+                            {
+                                equipamentoExistente.FlagEquipamentoAvariado = item.FlagEquipamentoAvariado;
+                                equipamentoExistente.CodigoAvaria = item.IdentificadorTipoAvaria;
+                            }
+                            else
+                            {
+                                equipamentoExistente.FlagEquipamentoAvariado = "N";
+                                equipamentoExistente.CodigoAvaria = null;
+                            }
                         }
                         else
                         {
-                            equipamentoExistente.FlagEquipamentoAvariado = "N";
-                            equipamentoExistente.CodigoAvaria = null;
+                            CondutorEquipamentoOpcionalModel novoEquipamento = new()
+                            {
+                                GrvId = Parameters.IdentificadorProcesso,
+                                EquipamentoOpcionalId = item.IdentificadorEquipamentoOpcional,
+                                FlagPossuiEquipamento = item.FlagPossuiEquipamento,
+                                UsuarioCadastroId = Parameters.IdentificadorUsuario,
+                                DataCadastro = DateTime.Now
+                            };
+
+                            if (item.FlagPossuiEquipamento == "S")
+                            {
+                                novoEquipamento.FlagEquipamentoAvariado = item.FlagEquipamentoAvariado;
+                                novoEquipamento.CodigoAvaria = item.IdentificadorTipoAvaria;
+                            }
+
+                            await _context.CondutorEquipamentoOpcional.AddAsync(novoEquipamento, ct);
                         }
                     }
-                    else
-                    {
-                        CondutorEquipamentoOpcionalModel novoEquipamento = new()
-                        {
-                            GrvId = Parameters.IdentificadorProcesso,
-                            EquipamentoOpcionalId = item.IdentificadorEquipamentoOpcional,
-                            FlagPossuiEquipamento = item.FlagPossuiEquipamento,
-                            UsuarioCadastroId = Parameters.IdentificadorUsuario,
-                            DataCadastro = DateTime.Now
-                        };
+                }
+                #endregion
 
-                        if (item.FlagPossuiEquipamento == "S")
+
+                await using (var transaction = await _context.Database.BeginTransactionAsync(ct))
+                {
+                    try
+                    {
+                        await _context.Grv
+                            .Where(x => x.GrvId == Parameters.IdentificadorProcesso)
+                            .UpdateAsync(x => new GrvModel
+                            {
+                                Rfid = !string.IsNullOrEmpty(Parameters.NumeroAlvaraLiberacao) ? Parameters.NumeroAlvaraLiberacao : null
+                            }, cancellationToken: ct);
+
+                        if (Parameters.IdentificadorTipoMeioCobranca == 12)
                         {
-                            novoEquipamento.FlagEquipamentoAvariado = item.FlagEquipamentoAvariado;
-                            novoEquipamento.CodigoAvaria = item.IdentificadorTipoAvaria;
+                            await _provider.GetService<LiberacaoEspecialService>()
+                                .UpdateLiberacaoEspecialAsync(Parameters.LiberacaoEspecial, ct);
                         }
 
-                        await _context.CondutorEquipamentoOpcional.AddAsync(novoEquipamento, ct);
+                        await _context.SaveChangesAsync(ct);
+                        await transaction.CommitAsync(ct);
                     }
-                }
-            }
-            #endregion
-
-
-            await using (var transaction = await _context.Database.BeginTransactionAsync(ct))
-            {
-                try
-                {
-                    await _context.Grv
-                        .Where(x => x.GrvId == Parameters.IdentificadorProcesso)
-                        .UpdateAsync(x => new GrvModel
-                        {
-                            Rfid = !string.IsNullOrEmpty(Parameters.NumeroAlvaraLiberacao) ? Parameters.NumeroAlvaraLiberacao : null
-                        }, cancellationToken: ct);
-
-                    if (Parameters.IdentificadorTipoMeioCobranca == 12)
+                    catch (Exception)
                     {
-                        await _provider.GetService<LiberacaoEspecialService>()
-                            .UpdateLiberacaoEspecialAsync(Parameters.LiberacaoEspecial, ct);
+                        await transaction.RollbackAsync(CancellationToken.None);
+                        throw;
                     }
-
-                    await _context.SaveChangesAsync(ct);
-                    await transaction.CommitAsync(ct);
                 }
-                catch (Exception)
-                {
-                    await transaction.RollbackAsync(CancellationToken.None);
-                    throw;
-                }
-            }
 
-            await CreateFotoResponsavel(Atendimento.AtendimentoId, Parameters.IdentificadorUsuario,
-                Parameters.ResponsavelFoto, ct);
+                await CreateFotoResponsavel(Atendimento.AtendimentoId, Parameters.IdentificadorUsuario,
+                    Parameters.ResponsavelFoto, ct);
 
-            ResultView = MensagemViewHelper.SetUpdateSuccess();
-            return ResultView;
+                ResultView = MensagemViewHelper.SetUpdateSuccess();
+                return ResultView;
             }
             catch (Exception ex)
             {
