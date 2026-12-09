@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using WebZi.Plataform.Domain.Models.Arrematantes;
 using WebZi.Plataform.Domain.Models.GRV;
+using WebZi.Plataform.Domain.Models.Leilao;
 
 namespace WebZi.Plataform.Data.Mappings.GRV
 {
@@ -417,6 +418,10 @@ namespace WebZi.Plataform.Data.Mappings.GRV
                 .HasOne(d => d.GrvBloqueio)
                 .WithOne()
                 .HasForeignKey<GrvBloqueioModel>(p => p.IdGrv)
+                .OnDelete(DeleteBehavior.NoAction);
+            builder.HasOne(x => x.LeilaoVinculado)
+                .WithOne()
+                .HasForeignKey<LeilaoLoteModel>(x => x.LeilaoLoteId)
                 .OnDelete(DeleteBehavior.NoAction);
         }
     }

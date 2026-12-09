@@ -719,18 +719,16 @@ namespace WebZi.Plataform.API.Controllers
             }
         }
 
-        [HttpPut("AtualizarSituacao")]
-        [IgnoreAntiforgeryToken]
-        public async Task<ActionResult<MensagemDTO>> AtualizarSituacao([FromBody] AtualizarSituacaoParameters parameters,
+        [HttpPut("{identificadorProcesso}/AtualizarSituacao")]
+        public async Task<ActionResult<MensagemDTO>> AtualizarSituacao([FromRoute] int identificadorProcesso,[FromBody] AtualizarSituacaoParameters parameters,
             CancellationToken ct = default)
         {
             if (!ModelState.IsValid)
-            {
                 return BadRequest(ModelState);
-            }
 
             MensagemDTO ResultView;
-
+            parameters.IdentificadorUsuario = User.GetUserId().Value;
+            parameters.IdentificadorProcesso = identificadorProcesso;
             try
             {
                 ResultView = await _provider
@@ -747,23 +745,19 @@ namespace WebZi.Plataform.API.Controllers
             }
         }
 
-        [HttpPut("ReverterSituacao")]
-        [IgnoreAntiforgeryToken]
-        public async Task<ActionResult<MensagemDTO>> ReverterSituacao(int IdentificadorProcesso,
-            int IdentificadorUsuario, CancellationToken ct = default)
+        [HttpPut("{IdentificadorProcesso}/ReverterSituacao")]
+        public async Task<ActionResult<MensagemDTO>> ReverterSituacao([FromRoute]int IdentificadorProcesso, CancellationToken ct = default)
         {
             if (!ModelState.IsValid)
-            {
                 return BadRequest(ModelState);
-            }
 
             MensagemDTO ResultView;
-
+            var userId = User.GetUserId();
             try
             {
                 ResultView = await _provider
                     .GetService<GrvService>()
-                    .ReverterSituacaoAsync(IdentificadorProcesso, IdentificadorUsuario, ct);
+                    .ReverterSituacaoAsync(IdentificadorProcesso, userId.Value, ct);
 
                 return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
             }

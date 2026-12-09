@@ -1567,9 +1567,9 @@ namespace WebZi.Plataform.Domain.Services.GRV
 
             string statusDestino = parameters.StatusId?.ToUpperTrim();
 
-            if (!new[] { "B", "C" }.Contains(statusDestino))
+            if (!new[] { "B", "C", "D" }.Contains(statusDestino))
             {
-                return MensagemViewHelper.SetBadRequest("Status de destino inválido. Informe 'B' (Bloqueado) ou 'C' (Cancelado)");
+                return MensagemViewHelper.SetBadRequest("Status de destino inválido. Informe 'B' (Bloqueado) ou 'C' (Cancelado), ou 'D' (Bloqueado Parcialmente)");
             }
 
             if (string.IsNullOrWhiteSpace(parameters.DescricaoDoMotivo))
@@ -1587,7 +1587,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 return MensagemViewHelper.SetNotFound(MensagemPadraoEnum.NaoEncontradoGrv);
             }
 
-            string[] statusPermitidos = new[] { "V", "G", "L" };
+            string[] statusPermitidos = new[] { "V", "G", "L", "B", "C", "D" };
 
             if (!statusPermitidos.Contains(grv.StatusOperacaoId))
             {
@@ -1671,7 +1671,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 return MensagemViewHelper.SetNotFound(MensagemPadraoEnum.NaoEncontradoGrv);
             }
 
-            if (!new[] { "B", "C" }.Contains(grv.StatusOperacaoId))
+            if (!new[] { "B", "C", "D" }.Contains(grv.StatusOperacaoId))
             {
                 return MensagemViewHelper.SetBadRequest(
                     $"O Status atual deste Processo não permite reversão de bloqueio/cancelamento. Status atual: {grv.StatusOperacao?.Descricao}");
@@ -1683,7 +1683,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
             }
 
             string statusAnterior = grv.GrvBloqueio.IdStatusOperacaoAnterior.ToString().ToUpper();
-            string[] statusPermitidos = new[] { "V", "G", "L" };
+            string[] statusPermitidos = new[] { "V", "G", "L", "B", "C", "D" };
 
             if (!statusPermitidos.Contains(statusAnterior))
             {
@@ -1822,8 +1822,9 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 .ThenInclude(x => x.VistoriaStatus)
                 .Include(x => x.ClienteCodigoIdentificacao)
                 .Include(x => x.GrvBloqueio)
+                .Include(x => x.LeilaoVinculado)
                 .AsNoTracking()
-                .FirstOrDefaultAsync(x => x.GrvId == GrvId, cancellationToken: ct);
+                .FirstOrDefaultAsync(x => x.GrvId == GrvId && x.StatusOperacaoId != "B", cancellationToken: ct);
         }
 
         public async Task<GrvViewModelList> GetByIdAsync(int GrvId, int UsuarioId, CancellationToken ct = default)
@@ -2478,7 +2479,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
             var query = _context.Grv
                 .Where(x =>
                     x.Cliente.UsuariosClientes.Any(uc => uc.UsuarioId == GrvPesquisa.IdentificadorUsuario) &&
-                    x.FaturamentoProdutoId == x.FaturamentoProdutoId)
+                    x.FaturamentoProdutoId == x.FaturamentoProdutoId && x.StatusOperacaoId != "B")
                 .AsQueryable();
 
             #region Filtros
@@ -3347,6 +3348,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
                         x.FaturamentoProdutoId == GrvPersistencia.CodigoProduto &&
                         x.StatusOperacaoId != "E" &&
                         x.StatusOperacaoId != "7" &&
+                        x.StatusOperacaoId != "B" &&
                         (
                             (!string.IsNullOrWhiteSpace(GrvPersistencia.Placa) &&
                              x.Placa == GrvPersistencia.Placa)

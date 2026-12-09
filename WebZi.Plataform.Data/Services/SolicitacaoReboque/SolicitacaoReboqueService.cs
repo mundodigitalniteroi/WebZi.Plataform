@@ -526,6 +526,7 @@ public class SolicitacaoReboqueService
                  x.DepositoId == clienteDeposito.DepositoId &&
                  x.StatusOperacaoId != "E" &&
                  x.StatusOperacaoId != "7" &&
+                 x.StatusOperacaoId != "B" &&
                  (
                      (!string.IsNullOrWhiteSpace(parameters.Veiculo.Placa) &&
                       x.Placa == parameters.Veiculo.Placa)
