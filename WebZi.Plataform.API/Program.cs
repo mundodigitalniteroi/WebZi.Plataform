@@ -83,6 +83,45 @@ static void ConfigureServices(WebApplicationBuilder builder)
     builder.Services.Configure<DetranHubOptions>(config.GetSection("DetranHub"));
     builder.Services.Configure<TransalvadorApiOptions>(config.GetSection("TransalvadorApi"));
     builder.Services.Configure<ErrorLogOptions>(config.GetSection("ErrorLog"));
+
+    IConfigurationSection corsSection = config.GetSection(CorsOptions.SectionName);
+    builder.Services.Configure<CorsOptions>(corsSection);
+
+    CorsOptions corsOptions = corsSection.Get<CorsOptions>();
+    if (corsOptions is null || corsOptions.Enable is null)
+    {
+        throw new InvalidOperationException("Configuração 'Cors:Enable' não foi informada.");
+    }
+
+    if (corsOptions.Enable.Value &&
+        (corsOptions.AllowedOrigins is null ||
+         corsOptions.AllowedOrigins.Length == 0 ||
+         corsOptions.AllowedOrigins.Any(string.IsNullOrWhiteSpace)))
+    {
+        throw new InvalidOperationException("Configuração 'Cors:AllowedOrigins' deve conter ao menos uma origem válida quando 'Cors:Enable' estiver ativo.");
+    }
+
+    builder.Services.AddCors(options =>
+    {
+        options.AddPolicy(CorsOptions.PolicyName, policy =>
+        {
+            if (corsOptions.Enable.Value)
+            {
+                policy
+                    .WithOrigins(corsOptions.AllowedOrigins)
+                    .SetIsOriginAllowedToAllowWildcardSubdomains()
+                    .AllowAnyMethod()
+                    .AllowAnyHeader();
+            }
+            else
+            {
+                policy
+                    .AllowAnyMethod()
+                    .AllowAnyHeader()
+                    .AllowAnyOrigin();
+            }
+        });
+    });
     builder.Services
         .AddAuthentication(options =>
         {
@@ -149,12 +188,7 @@ static void ConfigureWebApplication(WebApplication app)
     app.UseSwagger();
     app.UseSwaggerUI();
 
-    app.UseCors(options =>
-    {
-        options.AllowAnyMethod()
-            .AllowAnyHeader()
-            .AllowAnyOrigin();
-    });
+    app.UseCors(CorsOptions.PolicyName);
 
     app.UseHttpsRedirection();
 
