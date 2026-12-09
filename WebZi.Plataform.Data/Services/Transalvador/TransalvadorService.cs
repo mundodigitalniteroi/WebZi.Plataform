@@ -156,6 +156,10 @@ public class TransalvadorService
             Mensagem = MensagemViewHelper.SetFound(),
             Status = dados.Status,
             NumeroDat = dados.NumeroDat,
+            ReceitaId = dados.ReceitaId,
+            ReceitaDescricao = dados.ReceitaDescricao,
+            CpfCnpj = dados.CpfCnpj,
+            NomeRequerente = dados.NomeRequerente,
             Valor = dados.Valor,
             DataVencimento = dados.DataVencimento,
             DataPagamento = dados.DataPagamento

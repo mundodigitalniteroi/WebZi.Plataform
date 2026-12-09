@@ -28,20 +28,22 @@ namespace WebZi.Plataform.Data.Mappings.Banco
                 .IsRequired()
                 .HasColumnName("segunda_via");
 
+            // P = PAGO, A = ABERTO, C = CANCELADO
             builder.Property(e => e.Status)
                 .IsRequired()
                 .HasMaxLength(1)
                 .IsUnicode(false)
                 .IsFixedLength()
-                .HasDefaultValue("N")
+                .HasDefaultValue("A")
                 .HasColumnName("status");
 
             #region Dados do Documento DAT
             builder.Property(e => e.TituloDocumento).HasMaxLength(200).HasColumnName("titulo_documento");
             builder.Property(e => e.NumeroDocumentoDat).HasMaxLength(50).HasColumnName("numero_documento_dat");
             builder.Property(e => e.NumeroProcesso).HasMaxLength(50).HasColumnName("numero_processo");
-            builder.Property(e => e.DataDocumento).HasMaxLength(20).HasColumnName("data_documento");
-            builder.Property(e => e.DataVencimento).HasMaxLength(20).HasColumnName("data_vencimento");
+            builder.Property(e => e.DataDocumento).HasColumnType("smalldatetime").HasColumnName("data_documento");
+            builder.Property(e => e.DataVencimento).HasColumnType("smalldatetime").HasColumnName("data_vencimento");
+            builder.Property(e => e.DataPagamento).HasColumnType("smalldatetime").HasColumnName("data_pagamento");
             builder.Property(e => e.Referencia).HasMaxLength(50).HasColumnName("referencia");
             builder.Property(e => e.TipoSaldo).HasMaxLength(50).HasColumnName("tipo_saldo");
             builder.Property(e => e.PdfUrl).HasMaxLength(1000).HasColumnName("pdf_url");

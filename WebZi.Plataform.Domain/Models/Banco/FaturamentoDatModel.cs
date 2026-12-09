@@ -14,7 +14,10 @@ namespace WebZi.Plataform.Domain.Models.Banco
 
         public bool SegundaVia { get; set; }
 
-        public string Status { get; set; } = "N";
+        /// <summary>
+        /// P = PAGO, A = ABERTO, C = CANCELADO
+        /// </summary>
+        public string Status { get; set; } = "A";
 
         #region Dados do Documento DAT
         public string TituloDocumento { get; set; }
@@ -23,9 +26,11 @@ namespace WebZi.Plataform.Domain.Models.Banco
 
         public string NumeroProcesso { get; set; }
 
-        public string DataDocumento { get; set; }
+        public DateTime? DataDocumento { get; set; }
 
-        public string DataVencimento { get; set; }
+        public DateTime? DataVencimento { get; set; }
+
+        public DateTime? DataPagamento { get; set; }
 
         public string Referencia { get; set; }
 

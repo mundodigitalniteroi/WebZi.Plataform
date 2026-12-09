@@ -294,9 +294,9 @@ namespace WebZi.Plataform.API.Controllers
         /// Retorna um <see cref="DATDTO"/> contendo os dados do DAT gravados na base.
         /// </returns>
         [HttpGet("{identificadorFaturamento}/ConsultarDAT")]
-        public async Task<ActionResult<DATDTO>> ConsultarDAT(int identificadorFaturamento, CancellationToken ct)
+        public async Task<ActionResult<ConsultaDATDTO>> ConsultarDAT(int identificadorFaturamento, CancellationToken ct)
         {
-            DATDTO ResultView = new();
+            ConsultaDATDTO ResultView = new();
 
             try
             {

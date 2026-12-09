@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using WebZi.Plataform.CrossCutting.Web;
 using WebZi.Plataform.Data.Database;
@@ -7,9 +8,11 @@ using WebZi.Plataform.Data.Helper;
 using WebZi.Plataform.Data.Services.Sistema;
 using WebZi.Plataform.Data.Services.Transalvador;
 using WebZi.Plataform.Domain.DTO.Banco;
+using WebZi.Plataform.Domain.DTO.Sistema;
 using WebZi.Plataform.Domain.Enums;
 using WebZi.Plataform.Domain.Models.Banco;
 using WebZi.Plataform.Domain.Models.Faturamento;
+using WebZi.Plataform.Domain.ViewModel.Transalvador.DAT.Consultar;
 using WebZi.Plataform.Domain.ViewModel.Transalvador.DAT.Gerar;
 using Z.EntityFramework.Plus;
 
@@ -143,16 +146,17 @@ public class DATService
         }
     }
 
-    public async Task<DATDTO> ConsultarAsync(int faturamentoId, CancellationToken ct = default)
+    public async Task<ConsultaDATDTO> ConsultarAsync(int faturamentoId, CancellationToken ct = default)
     {
-        DATDTO ResultView = new();
-
+        ConsultaDATDTO ResultView = new();
+        
         if (faturamentoId <= 0)
         {
             ResultView.Mensagem =
                 MensagemViewHelper.SetBadRequest(MensagemPadraoEnum.IdentificadorFaturamentoInvalido);
             return ResultView;
         }
+        var service = _provider.GetService<TransalvadorService>();
 
         FaturamentoModel faturamento = await _context.Faturamento
             .Include(x => x.ListagemDat.Where(d => d.Status != "C"))
@@ -188,23 +192,163 @@ public class DATService
 
         if (faturamentoDat == null)
         {
-            if (faturamento.Status != "P")
+            if (faturamento.Status != "P" && string.IsNullOrEmpty(faturamento.NumeroDocumentoDat))
             {
-                return await GerarAsync(faturamentoId, ct);
+                DATDTO gerado = await GerarAsync(faturamentoId, ct);
+                return MapToConsultaDto(gerado, "A");
+            }
+
+            if (service != null && !string.IsNullOrWhiteSpace(faturamento.NumeroDocumentoDat))
+            {
+                try
+                {
+                    var statusBancarios = await service.ConsultarStatusBancarioAsync(
+                        new ConsultarStatusBancarioParameters
+                        {
+                            NumeroDat = faturamento.NumeroDocumentoDat
+                        }, ct);
+
+                    if (statusBancarios?.Mensagem?.HtmlStatusCode == HtmlStatusCodeEnum.Ok)
+                    {
+                        return MapToConsultaDto(statusBancarios, faturamento);
+                    }
+                }
+                catch
+                {
+                    // Não interrompe o fluxo caso haja erro na consulta bancária.
+                }
             }
 
             ResultView.Mensagem = MensagemViewHelper.SetNotFound("DAT não encontrado");
             return ResultView;
         }
 
-        return MapToDto(faturamentoDat, faturamento.AtendimentoId);
+
+
+        string statusPagamento = faturamentoDat.Status ?? "A";
+        string situacaoDat = null;
+        string nomePagante = null;
+        DateTime? dataPagamento = faturamentoDat.DataPagamento;
+
+        try
+        {
+            AtualizarStatusBancarioDATDTO resultadoAtualizacao = await AtualizarStatusBancarioAsync(faturamentoId, ct);
+            if (resultadoAtualizacao?.Mensagem?.HtmlStatusCode == HtmlStatusCodeEnum.Ok)
+            {
+                statusPagamento = resultadoAtualizacao.Status;
+                situacaoDat = resultadoAtualizacao.SituacaoDat;
+                nomePagante = resultadoAtualizacao.NomePagante;
+                dataPagamento = resultadoAtualizacao.DataPagamento;
+            }
+        }
+        catch
+        {
+            statusPagamento = "A";
+        }
+
+        return MapToConsultaDto(faturamentoDat, faturamento.AtendimentoId, statusPagamento, situacaoDat, dataPagamento, nomePagante);
+    }
+
+    public async Task<AtualizarStatusBancarioDATDTO> AtualizarStatusBancarioAsync(int faturamentoId, CancellationToken ct = default)
+    {
+        try
+        {
+            if (faturamentoId <= 0)
+            {
+                return new AtualizarStatusBancarioDATDTO
+                {
+                    Mensagem = MensagemViewHelper.SetBadRequest(MensagemPadraoEnum.IdentificadorFaturamentoInvalido)
+                };
+            }
+
+            FaturamentoDatModel faturamentoDat = await _context.FaturamentoDat
+                .AsTracking()
+                .Where(x => x.FaturamentoId == faturamentoId && x.Status != "C")
+                .OrderByDescending(x => x.FaturamentoDatId)
+                .FirstOrDefaultAsync(ct);
+
+            if (faturamentoDat == null)
+            {
+                return new AtualizarStatusBancarioDATDTO
+                {
+                    Mensagem = MensagemViewHelper.SetNotFound("DAT não encontrado.")
+                };
+            }
+
+            if (string.IsNullOrWhiteSpace(faturamentoDat.NumeroDocumentoDat))
+            {
+                return new AtualizarStatusBancarioDATDTO
+                {
+                    Mensagem = MensagemViewHelper.SetBadRequest("O DAT não possui número de documento para consulta bancária."),
+                    DataPagamento = faturamentoDat.DataPagamento
+                };
+            }
+
+            var service = _provider.GetRequiredService<TransalvadorService>();
+            var statusBancarios = await service.ConsultarStatusBancarioAsync(
+                new ConsultarStatusBancarioParameters
+                {
+                    NumeroDat = faturamentoDat.NumeroDocumentoDat
+                }, ct);
+
+            if (statusBancarios?.Mensagem?.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
+            {
+                return new AtualizarStatusBancarioDATDTO
+                {
+                    Mensagem = statusBancarios?.Mensagem ??
+                               MensagemViewHelper.SetBadRequest("Erro ao consultar status bancário do DAT."),
+                    DataPagamento = faturamentoDat.DataPagamento
+                };
+            }
+
+            bool pago = string.Equals(statusBancarios.Status?.Trim(), "PAGO", StringComparison.OrdinalIgnoreCase) ||
+                        statusBancarios.DataPagamento != null;
+
+            string novoStatus = pago ? "P" : "A";
+            DateTime? novaDataPagamento = ParseDateOnly(statusBancarios.DataPagamento);
+
+            bool houveMudanca = faturamentoDat.Status != novoStatus;
+
+            if (houveMudanca)
+            {
+                faturamentoDat.Status = novoStatus;
+                faturamentoDat.DataPagamento = novaDataPagamento;
+                _context.FaturamentoDat.Update(faturamentoDat);
+                await _context.SaveChangesAsync(ct);
+            }
+
+            return new AtualizarStatusBancarioDATDTO
+            {
+                Mensagem = MensagemViewHelper.SetUpdateSuccess(),
+                Status = novoStatus,
+                SituacaoDat = statusBancarios.Status,
+                NomePagante = statusBancarios.NomeRequerente,
+                DataPagamento = novaDataPagamento
+            };
+        }
+        catch (Exception ex)
+        {
+            ErrorFileLoggerService errorLogger = _provider?.GetService<ErrorFileLoggerService>();
+            if (errorLogger != null)
+            {
+                await errorLogger.LogExceptionAsync(
+                    $"{nameof(DATService)}.{nameof(AtualizarStatusBancarioAsync)}",
+                    faturamentoId.ToString(),
+                    ex);
+            }
+
+            return new AtualizarStatusBancarioDATDTO
+            {
+                Mensagem = MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao)
+            };
+        }
     }
 
     public async Task CancelAsync(int faturamentoId, CancellationToken ct = default)
     {
         List<FaturamentoDatModel> result = await _context.FaturamentoDat
             .Where(x => x.FaturamentoId == faturamentoId
-                        && x.Status == "N")
+                        && x.Status == "A")
             .OrderByDescending(x => x.DataDocumento)
             .ToListAsync(ct);
 
@@ -299,6 +443,34 @@ public class DATService
         }
     }
 
+    private static FaturamentoDatModel MapToModel(
+        RetornoBancarioAtendimentoDTO statusBancarios,
+        FaturamentoModel faturamento,
+        string status)
+    {
+        return new FaturamentoDatModel
+        {
+            FaturamentoId = faturamento.FaturamentoId,
+            UsuarioCadastroId = faturamento.UsuarioCadastroId,
+            SegundaVia = false,
+            Status = status,
+            NumeroDocumentoDat = statusBancarios.NumeroDat ?? faturamento.NumeroDocumentoDat,
+            NumeroProcesso = faturamento.Atendimento?.Grv?.NumeroFormularioGrv,
+            DataVencimento = ParseDateOnly(statusBancarios.DataVencimento),
+            DataPagamento = ParseDateOnly(statusBancarios.DataPagamento),
+            SacadoNome = statusBancarios.NomeRequerente ?? faturamento.Atendimento?.ResponsavelNome,
+            SacadoCpfCnpj = statusBancarios.CpfCnpj ?? faturamento.Atendimento?.ResponsavelDocumento,
+            SacadoEndereco = faturamento.Atendimento?.ResponsavelEndereco,
+            SacadoCep = faturamento.Atendimento?.ResponsavelCEP,
+            SacadoCidade = faturamento.Atendimento?.ResponsavelMunicipio,
+            SacadoUf = faturamento.Atendimento?.ResponsavelUF,
+            ServicoCodigo = statusBancarios.ReceitaId,
+            ServicoDescricao = statusBancarios.ReceitaDescricao,
+            ValorDocumento = statusBancarios.Valor ?? faturamento.ValorFaturado,
+            ValorCobrado = statusBancarios.Valor ?? faturamento.ValorFaturado
+        };
+    }
+
     private static FaturamentoDatModel MapToModel(DATDTO dto, int faturamentoId, int usuarioCadastroId, bool segundaVia)
     {
         return new FaturamentoDatModel
@@ -306,12 +478,12 @@ public class DATService
             FaturamentoId = faturamentoId,
             UsuarioCadastroId = usuarioCadastroId,
             SegundaVia = segundaVia,
-            Status = "N",
+            Status = "A",
             TituloDocumento = dto.TituloDocumento,
             NumeroDocumentoDat = dto.NumeroDocumentoDat,
             NumeroProcesso = dto.NumeroProcesso,
-            DataDocumento = dto.DataDocumento,
-            DataVencimento = dto.DataVencimento,
+            DataDocumento = ParseDateOnly(dto.DataDocumento),
+            DataVencimento = ParseDateOnly(dto.DataVencimento),
             Referencia = dto.Referencia,
             TipoSaldo = dto.TipoSaldo,
             PdfUrl = dto.PdfUrl,
@@ -349,9 +521,15 @@ public class DATService
         };
     }
 
-    private static DATDTO MapToDto(FaturamentoDatModel model, int atendimentoId)
+    private static ConsultaDATDTO MapToConsultaDto(
+        FaturamentoDatModel model,
+        int atendimentoId,
+        string status,
+        string situacaoDat = null,
+        DateTime? dataPagamento = null,
+        string nomePagante = null)
     {
-        return new DATDTO
+        return new ConsultaDATDTO
         {
             Mensagem = MensagemViewHelper.SetFound(),
             IdentificadorAtendimento = atendimentoId,
@@ -359,8 +537,8 @@ public class DATService
             TituloDocumento = model.TituloDocumento,
             NumeroDocumentoDat = model.NumeroDocumentoDat,
             NumeroProcesso = model.NumeroProcesso,
-            DataDocumento = model.DataDocumento,
-            DataVencimento = model.DataVencimento,
+            DataDocumento = FormatDateOnly(model.DataDocumento),
+            DataVencimento = FormatDateOnly(model.DataVencimento),
             Referencia = model.Referencia,
             TipoSaldo = model.TipoSaldo,
             PdfUrl = model.PdfUrl,
@@ -394,7 +572,155 @@ public class DATService
             TxId = model.TxId,
             QrCodeBase64 = model.QrCodeBase64,
             QrCode = model.QrCode,
+            StatusBancario = new StatusBancarioDATDTO
+            {
+                Status = status,
+                SituacaoDat = situacaoDat,
+                NomePagante = nomePagante ?? model.SacadoNome,
+                DataVencimento = FormatDateOnly(model.DataVencimento),
+                DataPagamento = FormatDateOnly(dataPagamento ?? model.DataPagamento),
+                Valor = model.ValorCobrado ?? model.ValorDocumento
+            },
             Instrucoes = model.Instrucoes
+        };
+    }
+
+    private static ConsultaDATDTO MapToConsultaDto(RetornoBancarioAtendimentoDTO statusBancarios, FaturamentoModel faturamento)
+    {
+        bool pago = string.Equals(statusBancarios.Status?.Trim(), "PAGO", StringComparison.OrdinalIgnoreCase) ||
+                    statusBancarios.DataPagamento != null;
+
+        DateTime? dataVencimento = ParseDateOnly(statusBancarios.DataVencimento);
+        DateTime? dataPagamento = ParseDateOnly(statusBancarios.DataPagamento);
+        string dataVencimentoFormatada = FormatDateOnly(dataVencimento) ?? statusBancarios.DataVencimento;
+        string dataPagamentoFormatada = FormatDateOnly(dataPagamento) ?? statusBancarios.DataPagamento;
+
+        return new ConsultaDATDTO
+        {
+            Mensagem = MensagemViewHelper.SetFound(),
+            IdentificadorAtendimento = faturamento.AtendimentoId,
+            IdentificadorFaturamento = faturamento.FaturamentoId,
+            NumeroDocumentoDat = statusBancarios.NumeroDat ?? faturamento.NumeroDocumentoDat,
+            NumeroProcesso = faturamento.Atendimento?.Grv?.NumeroFormularioGrv,
+            DataVencimento = dataVencimentoFormatada,
+            SacadoNome = statusBancarios.NomeRequerente ?? faturamento.Atendimento?.ResponsavelNome,
+            SacadoCpfCnpj = statusBancarios.CpfCnpj ?? faturamento.Atendimento?.ResponsavelDocumento,
+            SacadoEndereco = faturamento.Atendimento?.ResponsavelEndereco,
+            SacadoCep = faturamento.Atendimento?.ResponsavelCEP,
+            SacadoCidade = faturamento.Atendimento?.ResponsavelMunicipio,
+            SacadoUf = faturamento.Atendimento?.ResponsavelUF,
+            ServicoCodigo = statusBancarios.ReceitaId,
+            ServicoDescricao = statusBancarios.ReceitaDescricao,
+            ValorDocumento = statusBancarios.Valor ?? faturamento.ValorFaturado,
+            ValorCobrado = statusBancarios.Valor ?? faturamento.ValorFaturado,
+            StatusBancario = new StatusBancarioDATDTO
+            {
+                Status = pago ? "P" : "A",
+                SituacaoDat = statusBancarios.Status,
+                NomePagante = statusBancarios.NomeRequerente ?? faturamento.Atendimento?.ResponsavelNome,
+                DataVencimento = dataVencimentoFormatada,
+                DataPagamento = dataPagamentoFormatada,
+                Valor = statusBancarios.Valor ?? faturamento.ValorFaturado
+            }
+        };
+    }
+
+    private static DateTime? ParseDateOnly(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        string trimmed = value.Trim();
+        string[] formats =
+        {
+            "dd/MM/yyyy",
+            "yyyy-MM-dd",
+            "dd/MM/yyyy HH:mm:ss",
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy-MM-ddTHH:mm:ss",
+            "yyyy-MM-ddTHH:mm:ssZ",
+            "yyyy-MM-ddTHH:mm:ss.fffZ"
+        };
+
+        DateTime parsed;
+        bool ok = DateTime.TryParseExact(trimmed, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed)
+                  || DateTime.TryParse(trimmed, new CultureInfo("pt-BR"), DateTimeStyles.None, out parsed)
+                  || DateTime.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed);
+
+        if (!ok)
+        {
+            return null;
+        }
+
+        DateTime dateOnly = parsed.Date;
+        if (dateOnly < new DateTime(1900, 1, 1) || dateOnly > new DateTime(2079, 6, 6))
+        {
+            return null;
+        }
+
+        return dateOnly;
+    }
+
+    private static string FormatDateOnly(DateTime? value)
+    {
+        return value?.ToString("dd/MM/yyyy");
+    }
+
+    private static ConsultaDATDTO MapToConsultaDto(DATDTO dto, string status)
+    {
+        return new ConsultaDATDTO
+        {
+            Mensagem = dto.Mensagem,
+            IdentificadorAtendimento = dto.IdentificadorAtendimento,
+            IdentificadorFaturamento = dto.IdentificadorFaturamento,
+            TituloDocumento = dto.TituloDocumento,
+            NumeroDocumentoDat = dto.NumeroDocumentoDat,
+            NumeroProcesso = dto.NumeroProcesso,
+            DataDocumento = FormatDateOnly(ParseDateOnly(dto.DataDocumento)) ?? dto.DataDocumento,
+            DataVencimento = FormatDateOnly(ParseDateOnly(dto.DataVencimento)) ?? dto.DataVencimento,
+            Referencia = dto.Referencia,
+            TipoSaldo = dto.TipoSaldo,
+            PdfUrl = dto.PdfUrl,
+            CedenteRazaoSocial = dto.CedenteRazaoSocial,
+            CedenteSigla = dto.CedenteSigla,
+            CedenteCnpj = dto.CedenteCnpj,
+            SacadoNome = dto.SacadoNome,
+            SacadoCpfCnpj = dto.SacadoCpfCnpj,
+            SacadoEndereco = dto.SacadoEndereco,
+            SacadoCep = dto.SacadoCep,
+            SacadoCidade = dto.SacadoCidade,
+            SacadoUf = dto.SacadoUf,
+            ServicoCodigo = dto.ServicoCodigo,
+            ServicoDescricao = dto.ServicoDescricao,
+            ServicoRotuloCompleto = dto.ServicoRotuloCompleto,
+            PossuiIss = dto.PossuiIss,
+            IssAliquotaPercentual = dto.IssAliquotaPercentual,
+            IssPercentualBaseServico = dto.IssPercentualBaseServico,
+            IssValorBaseServicoDesconto = dto.IssValorBaseServicoDesconto,
+            IssValorRetido = dto.IssValorRetido,
+            IssTextoReferencia = dto.IssTextoReferencia,
+            ValorDocumento = dto.ValorDocumento,
+            DescontoAbatimento = dto.DescontoAbatimento,
+            OutrasDeducoes = dto.OutrasDeducoes,
+            JurosMultas = dto.JurosMultas,
+            OutrosAcrescimos = dto.OutrosAcrescimos,
+            ValorCobrado = dto.ValorCobrado,
+            LinhaDigitavel = dto.LinhaDigitavel,
+            CodigoBarras = dto.CodigoBarras,
+            PixCopiaECola = dto.PixCopiaECola,
+            TxId = dto.TxId,
+            QrCodeBase64 = dto.QrCodeBase64,
+            QrCode = dto.QrCode,
+            StatusBancario = new StatusBancarioDATDTO
+            {
+                Status = status,
+                NomePagante = dto.SacadoNome,
+                DataVencimento = FormatDateOnly(ParseDateOnly(dto.DataVencimento)) ?? dto.DataVencimento,
+                Valor = dto.ValorCobrado ?? dto.ValorDocumento
+            },
+            Instrucoes = dto.Instrucoes
         };
     }
 }

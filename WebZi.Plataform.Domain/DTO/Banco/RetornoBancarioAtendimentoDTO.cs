@@ -10,6 +10,14 @@ public class RetornoBancarioAtendimentoDTO
 
     public string? NumeroDat { get; set; }
 
+    public int? ReceitaId { get; set; }
+
+    public string? ReceitaDescricao { get; set; }
+
+    public string? CpfCnpj { get; set; }
+
+    public string? NomeRequerente { get; set; }
+
     public decimal? Valor { get; set; }
 
     public string? DataVencimento { get; set; }
