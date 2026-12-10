@@ -8,6 +8,8 @@ namespace WebZi.Plataform.Domain.DTO.GRV
 {
     public class GrvDTO
     {
+        public MensagemDTO Mensagem { get; set; } = new();
+
         public int IdentificadorProcesso { get; set; }
 
         public int IdentificadorCliente { get; set; }

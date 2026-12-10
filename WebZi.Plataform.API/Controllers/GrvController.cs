@@ -643,7 +643,7 @@ namespace WebZi.Plataform.API.Controllers
                 return BadRequest(ModelState);
             }
 
-            GrvViewModelList ResultView = new();
+            GrvDTO ResultView = new();
 
             try
             {

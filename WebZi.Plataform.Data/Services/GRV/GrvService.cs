@@ -98,7 +98,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 return MensagemViewHelper.SetBadRequest("Nenhuma imagem enviada para a API");
             }
 
-            GrvModel Grv = await GetByIdAsync(GrvId, ct);
+            GrvModel Grv = await GetStatusByIdAsync(GrvId, ct);
 
             if (Grv.StatusOperacao.StatusOperacaoId != "G")
             {
@@ -139,7 +139,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 return MensagemViewHelper.SetBadRequest("Nenhuma imagem enviada para a API");
             }
 
-            GrvModel Grv = await GetByIdAsync(GrvId, ct);
+            GrvModel Grv = await GetStatusByIdAsync(GrvId, ct);
 
             if (Grv.StatusOperacao.StatusOperacaoId != "G")
             {
@@ -1163,7 +1163,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
                     LinqHelper.LinqListFlags.Distinct | LinqHelper.LinqListFlags.ToUpper |
                     LinqHelper.LinqListFlags.OrderBy);
 
-            GrvModel Grv = await GetByIdAsync(GrvId);
+            GrvModel Grv = await GetStatusByIdAsync(GrvId, ct);
 
             if (!new[] { "E", "G", "L", "R", "T", "U", "V" }.Contains(Grv.StatusOperacaoId))
             {
@@ -1233,7 +1233,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 return ResultView;
             }
 
-            GrvModel Grv = await GetByIdAsync(GrvId, ct);
+            GrvModel Grv = await GetStatusByIdAsync(GrvId, ct);
 
             if (Grv.StatusOperacao.StatusOperacaoId != "G")
             {
@@ -1269,7 +1269,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 return ResultView;
             }
 
-            GrvModel Grv = await GetByIdAsync(GrvId, ct);
+            GrvModel Grv = await GetStatusByIdAsync(GrvId, ct);
 
             if (Grv.StatusOperacao.StatusOperacaoId != "G")
             {
@@ -1310,7 +1310,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 return MensagemViewHelper.SetBadRequest("Informe os Identificadores das Fotos");
             }
 
-            GrvModel Grv = await GetByIdAsync(GrvId, ct);
+            GrvModel Grv = await GetStatusByIdAsync(GrvId, ct);
 
             if (!new[] { "E", "G", "L", "R", "T", "U", "V" }.Contains(Grv.StatusOperacaoId))
             {
@@ -1387,7 +1387,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 .FirstOrDefaultAsync(x => x.EnquadramentoInfracaoId == infracaoId && x.GrvId == grvId, ct);
             if (infracao == null)
                 return MensagemViewHelper.SetBadRequest("Infração não encontrada ou não pertence a este processo.");
-            GrvModel grv = await GetByIdAsync(grvId, ct);
+            GrvModel grv = await GetStatusByIdAsync(grvId, ct);
             if (grv == null)
                 return MensagemViewHelper.SetNotFound(MensagemPadraoEnum.NaoEncontradoGrv);
 
@@ -1730,7 +1730,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 return MensagemViewHelper.SetBadRequest("Informe os Lacres");
             }
 
-            GrvModel Grv = await GetByIdAsync(GrvId);
+            GrvModel Grv = await GetStatusByIdAsync(GrvId, ct);
 
             if (!new[] { "E", "G", "L", "R", "T", "U", "V" }.Contains(Grv.StatusOperacaoId))
             {
@@ -1793,7 +1793,24 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 .FirstOrDefault();
         }
 
-        public async Task<GrvModel> GetByIdAsync(int GrvId, CancellationToken ct = default)
+        public async Task<GrvModel> GetStatusByIdAsync(int grvId, CancellationToken ct = default)
+        {
+            return await _context.Grv
+                .AsNoTracking()
+                .Select(x => new GrvModel
+                {
+                    GrvId = x.GrvId,
+                    StatusOperacaoId = x.StatusOperacaoId,
+                    StatusOperacao = new StatusOperacaoModel
+                    {
+                        Descricao = x.StatusOperacao.Descricao
+                    }
+                })
+                .Where(x => x.GrvId == grvId && x.StatusOperacaoId != "B")
+                .FirstOrDefaultAsync(cancellationToken: ct);
+        }
+
+        private async Task<GrvModel> GetCompletoByIdAsync(int grvId, CancellationToken ct = default)
         {
             return await _context.Grv
                 .Include(x => x.StatusOperacao)
@@ -1813,49 +1830,44 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 .Include(x => x.ListagemCondutorEquipamentoOpcional)
                 .ThenInclude(x => x.EquipamentoOpcional)
                 .Include(x => x.ListagemLacre)
-                .Include(x => x.ListagemFaturamentoServicoGrv)
-                .ThenInclude(x => x.FaturamentoServicoTipoVeiculo)
-                .ThenInclude(x => x.FaturamentoServicoAssociado)
                 .Include(x => x.Vistoria)
                 .ThenInclude(x => x.VistoriaSituacaoChassi)
                 .Include(x => x.Vistoria)
                 .ThenInclude(x => x.VistoriaStatus)
                 .Include(x => x.ClienteCodigoIdentificacao)
                 .Include(x => x.GrvBloqueio)
-                .Include(x => x.LeilaoVinculado)
+                .AsSplitQuery()
                 .AsNoTracking()
-                .FirstOrDefaultAsync(x => x.GrvId == GrvId && x.StatusOperacaoId != "B", cancellationToken: ct);
+                .FirstOrDefaultAsync(x => x.GrvId == grvId && x.StatusOperacaoId != "B", cancellationToken: ct);
         }
 
-        public async Task<GrvViewModelList> GetByIdAsync(int GrvId, int UsuarioId, CancellationToken ct = default)
+        public async Task<GrvDTO> GetByIdAsync(int GrvId, int UsuarioId, CancellationToken ct = default)
         {
-            GrvViewModelList ResultView = new()
-            {
-                Mensagem = ValidateInputGrv(GrvId, UsuarioId)
-            };
+            MensagemDTO mensagemValidacao = ValidateInputGrv(GrvId, UsuarioId);
 
-            if (ResultView.Mensagem.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
+            if (mensagemValidacao.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
             {
-                return ResultView;
+                return new GrvDTO { Mensagem = mensagemValidacao };
             }
 
-            GrvModel Grv = await GetByIdAsync(GrvId, ct);
+            GrvModel Grv = await GetCompletoByIdAsync(GrvId, ct);
 
             if (Grv == null)
             {
-                ResultView.Mensagem = MensagemViewHelper.SetNotFound(MensagemPadraoEnum.NaoEncontradoGrv);
-
-                return ResultView;
+                return new GrvDTO
+                {
+                    Mensagem = MensagemViewHelper.SetNotFound(MensagemPadraoEnum.NaoEncontradoGrv)
+                };
             }
 
-            ResultView.Mensagem = ValidateInputGrv(Grv, UsuarioId);
+            mensagemValidacao = ValidateInputGrv(Grv, UsuarioId);
 
-            if (ResultView.Mensagem.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
+            if (mensagemValidacao.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
             {
-                return ResultView;
+                return new GrvDTO { Mensagem = mensagemValidacao };
             }
 
-            var grvDTO = _mapper.Map<GrvDTO>(Grv);
+            GrvDTO grvDTO = _mapper.Map<GrvDTO>(Grv);
             if (Grv.EnderecoLocalizacaoVeiculoCEPId.HasValue)
             {
                 var cep = await _context.CEP.AsNoTracking()
@@ -1875,18 +1887,14 @@ namespace WebZi.Plataform.Domain.Services.GRV
                  Grv.StatusOperacaoId == "H")
                     ? "S"
                     : "N";
-            // grvDTO.ListagemServicoAssociadoVeiculo = (await _provider
-            //     .GetService<FaturamentoService>()
-            //     .ListServicoAssociadoTipoVeiculoAsync(Grv.GrvId, UsuarioId)).Listagem;
 
             grvDTO.ListagemServicoGgv = (await _provider
                 .GetService<FaturamentoService>()
                 .ListServicoAssociadoGrvAsync(Grv.GrvId, UsuarioId, ct)).Listagem;
 
-            ResultView.Listagem.Add(grvDTO);
-            ResultView.Mensagem = MensagemViewHelper.SetFound();
+            grvDTO.Mensagem = MensagemViewHelper.SetFound();
 
-            return ResultView;
+            return grvDTO;
         }
 
         public async Task<GrvViewModelList> GetByNumeroFormularioGrvAsync(string NumeroFormularioGrv,
@@ -1916,7 +1924,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 return ResultView;
             }
 
-            Grv = await GetByIdAsync(Grv.GrvId, ct);
+            Grv = await GetCompletoByIdAsync(Grv.GrvId, ct);
 
             ResultView.Mensagem = ValidateInputGrv(Grv, UsuarioId);
 

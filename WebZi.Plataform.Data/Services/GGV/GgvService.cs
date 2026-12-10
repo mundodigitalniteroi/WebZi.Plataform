@@ -975,7 +975,7 @@ namespace WebZi.Plataform.Data.Services.GGV
                 return ResultView;
             }
 
-            GrvModel Grv = await new GrvService(_context).GetByIdAsync(GrvId);
+            GrvModel Grv = await new GrvService(_context).GetStatusByIdAsync(GrvId);
 
             if (!new[] { "E", "B", "D", "G", "L", "R", "T", "U", "V" }.Contains(Grv.StatusOperacaoId))
             {
