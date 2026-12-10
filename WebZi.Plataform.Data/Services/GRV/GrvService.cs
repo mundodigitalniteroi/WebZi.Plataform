@@ -1836,6 +1836,10 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 .ThenInclude(x => x.VistoriaStatus)
                 .Include(x => x.ClienteCodigoIdentificacao)
                 .Include(x => x.GrvBloqueio)
+                .Include(x => x.LeilaoVinculado)
+                .ThenInclude(x => x.Leilao)
+                .Include(x => x.LeilaoVinculado)
+                .ThenInclude(x => x.LeilaoLoteStatus)
                 .AsSplitQuery()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.GrvId == grvId && x.StatusOperacaoId != "B", cancellationToken: ct);
@@ -1868,25 +1872,15 @@ namespace WebZi.Plataform.Domain.Services.GRV
             }
 
             GrvDTO grvDTO = _mapper.Map<GrvDTO>(Grv);
+
             if (Grv.EnderecoLocalizacaoVeiculoCEPId.HasValue)
             {
-                var cep = await _context.CEP.AsNoTracking()
-                    .FirstOrDefaultAsync(c => c.CEPId == Grv.EnderecoLocalizacaoVeiculoCEPId, cancellationToken: ct);
-                grvDTO.EnderecoLocalizacaoVeiculoCEP = cep?.CEP;
+                grvDTO.EnderecoLocalizacaoVeiculoCEP = await _context.CEP
+                    .AsNoTracking()
+                    .Where(c => c.CEPId == Grv.EnderecoLocalizacaoVeiculoCEPId)
+                    .Select(c => c.CEP)
+                    .FirstOrDefaultAsync(cancellationToken: ct);
             }
-
-            grvDTO.NumeroChave = Grv.NumeroChave;
-            grvDTO.EstacionamentoSetor = Grv.EstacionamentoSetor;
-            grvDTO.EstacionamentoNumeroVaga = Grv.EstacionamentoNumeroVaga;
-            grvDTO.FlagChaveDeposito = Grv.FlagChaveDeposito;
-            grvDTO.FlagTransbordo = Grv.FlagTransbordo;
-            grvDTO.DataTransbordo = Grv.DataTransbordo;
-            grvDTO.CodigoIdentificacaoCliente = Grv.ClienteCodigoIdentificacao?.CodigoIdentificacao;
-            grvDTO.FlagObjetoApreendido =
-                (!string.IsNullOrWhiteSpace(Grv.DescricaoObjeto) || Grv.StatusOperacaoId == "O" ||
-                 Grv.StatusOperacaoId == "H")
-                    ? "S"
-                    : "N";
 
             grvDTO.ListagemServicoGgv = (await _provider
                 .GetService<FaturamentoService>()

@@ -260,26 +260,30 @@ public class LeilaoController : ControllerBase
     }
 
     /// <summary>
-    /// Remove o processo  do fluxo de leilão e remove qualquer arrematante vinculado.
+    /// Desvincula um processo de um leilão específico e remove qualquer arrematante vinculado.
     /// </summary>
     /// <remarks>
-    /// Exclui o arrematante associado ao processo (se existir) e altera o status da operação da GRV para "V".
+    /// Permitido apenas para processos no status de Pré-Leilão ("1").
+    /// Atualiza o status do lote vinculado ao leilão informado para 59, exclui o arrematante associado ao processo (se existir),
+    /// altera o status da operação da GRV para "V" e retorna o status atual do processo.
     /// </remarks>
-    /// <param name="identificadorProcesso">Identificador único do processo (GrvId).</param>
+    /// <param name="leilaoId">Identificador único do leilão (rota).</param>
+    /// <param name="identificadorProcesso">Identificador único do processo / GrvId (query).</param>
     /// <param name="ct">Token de cancelamento da operação assíncrona.</param>
-    /// <returns>Resultado da operação com status atualizado.</returns>
-    /// <response code="200">Processo desvinculado do leilão com sucesso.</response>
-    /// <response code="400">Requisição inválida ou erro no processamento.</response>
-    /// <response code="404">Processo não encontrado.</response>
+    /// <returns>Resultado da operação contendo a mensagem e o status atual do GRV.</returns>
+    /// <response code="200">Processo desvinculado do leilão com sucesso, retornando o novo status do GRV ("V").</response>
+    /// <response code="400">Requisição inválida ou processo não está em Pré-Leilão ("1").</response>
+    /// <response code="404">Processo ou vínculo com o leilão informado não encontrado.</response>
     /// <response code="500">Erro interno do servidor ao desvincular processo do leilão.</response>
-    [HttpDelete("{identificadorProcesso}/DesvincularLeilao")]
-    [ProducesResponseType(typeof(MensagemDTO), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(MensagemDTO), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(MensagemDTO), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(MensagemDTO), StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult<MensagemDTO>> DesvincularLeilao(int identificadorProcesso, CancellationToken ct)
+    [HttpPatch("{leilaoId}/DesvincularDoLeilao")]
+    [ProducesResponseType(typeof(DesvincularLeilaoResponseDTO), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(DesvincularLeilaoResponseDTO), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(DesvincularLeilaoResponseDTO), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(DesvincularLeilaoResponseDTO), StatusCodes.Status500InternalServerError)]
+    public async Task<ActionResult<DesvincularLeilaoResponseDTO>> DesvincularDoLeilao([FromRoute] int leilaoId,
+        [FromQuery] int identificadorProcesso, CancellationToken ct)
     {
-        MensagemDTO ResultView = new();
+        DesvincularLeilaoResponseDTO ResultView = new();
         if (!ModelState.IsValid)
         {
             return BadRequest(ModelState);
@@ -288,13 +292,13 @@ public class LeilaoController : ControllerBase
         var userId = User.GetUserId();
         try
         {
-            ResultView = await _provider.GetService<LeilaoService>().DesvincularLeilaoAsync(identificadorProcesso, userId, ct);
-            return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
+            ResultView = await _provider.GetService<LeilaoService>().DesvincularLeilaoAsync(identificadorProcesso, leilaoId, userId, ct);
+            return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
         }
         catch (Exception e)
         {
-            ResultView = MensagemViewHelper.SetInternalServerError(e);
-            return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
+            ResultView.Mensagem = MensagemViewHelper.SetInternalServerError(e);
+            return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
         }
     }
 

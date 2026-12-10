@@ -20,6 +20,7 @@ using WebZi.Plataform.Data.Services.DetranHub;
 using WebZi.Plataform.Data.Services.Faturamento;
 using WebZi.Plataform.Data.Services.Localizacao;
 using WebZi.Plataform.Data.Services.Report;
+using WebZi.Plataform.Data.Services.Sistema;
 using WebZi.Plataform.Domain.DTO.Generic;
 using WebZi.Plataform.Domain.DTO.Leilao;
 using WebZi.Plataform.Domain.DTO.Report;
@@ -238,46 +239,97 @@ namespace WebZi.Plataform.Data.Services.Leilao
             }
         }
 
-        public async Task<MensagemDTO> DesvincularLeilaoAsync(int identificadorProcesso, int? usuarioId,
-            CancellationToken ct)
+        public async Task<DesvincularLeilaoResponseDTO> DesvincularLeilaoAsync(int identificadorProcesso, int leilaoId,
+            int? usuarioId, CancellationToken ct)
         {
             var grv = await _context.Grv
                 .Include(x => x.StatusOperacao)
+                .Include(x => x.LeilaoVinculado)
                 .AsTracking()
                 .FirstOrDefaultAsync(x => x.GrvId == identificadorProcesso, ct);
 
             if (grv == null)
             {
-                return MensagemViewHelper.SetNotFound("Processo não encontrado.");
+                return new DesvincularLeilaoResponseDTO
+                {
+                    Mensagem = MensagemViewHelper.SetNotFound("Processo não encontrado.")
+                };
+            }
+
+            if (!new[] { "V", "1"}.Contains(grv.StatusOperacaoId))
+            {
+                return new DesvincularLeilaoResponseDTO
+                {
+                    Mensagem = MensagemViewHelper.SetBadRequest("Processo precisa estar em Pré Leilão."),
+                    IdentificadorStatusOperacao = grv.StatusOperacaoId,
+                    StatusOperacao = grv.StatusOperacao?.Descricao
+                };
+            }
+
+            LeilaoLoteModel leilaoLote = grv.LeilaoVinculado?
+                .FirstOrDefault(x => x.LeilaoId == leilaoId);
+
+            if (leilaoLote == null)
+            {
+                return new DesvincularLeilaoResponseDTO
+                {
+                    Mensagem = MensagemViewHelper.SetNotFound("Vínculo do processo com o leilão informado não encontrado."),
+                    IdentificadorStatusOperacao = grv.StatusOperacaoId,
+                    StatusOperacao = grv.StatusOperacao?.Descricao
+                };
             }
 
             var arrematante = await _context.Arrematantes
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.GrvId == identificadorProcesso, ct);
 
-            if (arrematante != null)
-            {
-                _context.Arrematantes.Remove(arrematante);
-            }
-
-
-            grv.StatusOperacaoId = "V";
-            grv.UsuarioAlteracaoId = usuarioId;
-            grv.DataAlteracao = DateTime.Now;
-
             try
             {
-                if (arrematante != null && arrematante.Grv.StatusOperacaoId == "3" &&
-                    arrematante.Grv.StatusOperacaoId == "6" && arrematante.Grv.StatusOperacaoId == "7")
-                    await _provider.GetService<AtendimentoService>()
-                        .DeleteAtendimentoAsync(grv.NumeroFormularioGrv, usuarioId.Value, grv.ClienteId);
+                if (arrematante != null)
+                {
+                    _context.Arrematantes.Remove(arrematante);
+                }
+
+                leilaoLote.LeilaoLoteStatusId = 59;
+                leilaoLote.UsuarioAlteracaoId = usuarioId;
+                leilaoLote.DataHoraAlteracao = DateTime.Now;
+
+                if(grv.StatusOperacaoId is not "V")
+                    grv.StatusOperacaoId = "V";
+
+                grv.UsuarioAlteracaoId = usuarioId;
+                grv.DataAlteracao = DateTime.Now;
 
                 await _context.SaveChangesAsync(ct);
-                return MensagemViewHelper.SetUpdateSuccess("Processo desvinculado do leilão com sucesso.");
+
+                string statusOperacaoDescricao = await _context.StatusOperacao
+                    .AsNoTracking()
+                    .Where(x => x.StatusOperacaoId == grv.StatusOperacaoId)
+                    .Select(x => x.Descricao)
+                    .FirstOrDefaultAsync(ct);
+
+                return new DesvincularLeilaoResponseDTO
+                {
+                    Mensagem = MensagemViewHelper.SetUpdateSuccess("Processo desvinculado do leilão com sucesso."),
+                    IdentificadorStatusOperacao = grv.StatusOperacaoId,
+                    StatusOperacao = statusOperacaoDescricao
+                };
             }
             catch (Exception ex)
             {
-                return MensagemViewHelper.SetInternalServerError("Erro ao atualizar arrematante.");
+                ErrorFileLoggerService errorLogger = _provider?.GetService<ErrorFileLoggerService>();
+                if (errorLogger != null)
+                {
+                    await errorLogger.LogExceptionAsync(
+                        $"{nameof(LeilaoService)}.{nameof(DesvincularLeilaoAsync)}",
+                        $"identificadorProcesso={identificadorProcesso}, leilaoId={leilaoId}, usuarioId={usuarioId}",
+                        ex);
+                }
+
+                return new DesvincularLeilaoResponseDTO
+                {
+                    Mensagem = MensagemViewHelper.SetInternalServerError("Erro ao desvincular processo do leilão.")
+                };
             }
         }
 

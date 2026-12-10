@@ -41,6 +41,7 @@ using WebZi.Plataform.Domain.Models.Empresa;
 using WebZi.Plataform.Domain.Models.Faturamento;
 using WebZi.Plataform.Domain.Models.GRV;
 using WebZi.Plataform.Domain.Models.GRV.DRFA;
+using WebZi.Plataform.Domain.Models.Leilao;
 using WebZi.Plataform.Domain.Models.Liberacao;
 using WebZi.Plataform.Domain.Models.Nfe;
 using WebZi.Plataform.Domain.Models.Pessoa.Contato;
@@ -383,8 +384,20 @@ namespace WebZi.Plataform.Data.Services
                 .ForMember(dest => dest.DataTransbordo, from => from.MapFrom(src => src.DataTransbordo))
                 .ForMember(dest => dest.Vistoria, from => from.MapFrom(src => src.Vistoria))
                 .ForMember(dest => dest.CodigoIdentificacaoCliente,
-                    from => from.MapFrom(src => src.ClienteCodigoIdentificacao.CodigoIdentificacao))
-                .ForMember(dest => dest.DescricaoObjeto, from => from.MapFrom(src => src.DescricaoObjeto));
+                    from => from.MapFrom(src => src.ClienteCodigoIdentificacao != null ? src.ClienteCodigoIdentificacao.CodigoIdentificacao : null))
+                .ForMember(dest => dest.DescricaoObjeto, from => from.MapFrom(src => src.DescricaoObjeto))
+                .ForMember(dest => dest.FlagObjetoApreendido, from => from.MapFrom(src =>
+                    (!string.IsNullOrWhiteSpace(src.DescricaoObjeto) || src.StatusOperacaoId == "O" || src.StatusOperacaoId == "H")
+                        ? "S"
+                        : "N"))
+                .ForMember(dest => dest.LeilaoVinculado, from => from.MapFrom(src => src.LeilaoVinculado));
+
+            CreateMap<LeilaoLoteModel, GrvLeilaoVinculadoDTO>()
+                .ForMember(dest => dest.LeilaoId, opt => opt.MapFrom(src => src.LeilaoId))
+                .ForMember(dest => dest.Name, opt => opt.MapFrom(src => src.Leilao != null ? src.Leilao.Descricao : null))
+                .ForMember(dest => dest.DataLeilao, opt => opt.MapFrom(src => src.Leilao != null ? src.Leilao.DataLeilao : null))
+                .ForMember(dest => dest.Lote, opt => opt.MapFrom(src => src.NumeroLote.HasValue ? src.NumeroLote.Value.ToString() : null))
+                .ForMember(dest => dest.StatusLote, opt => opt.MapFrom(src => src.LeilaoLoteStatus != null ? src.LeilaoLoteStatus.Descricao : null));
 
             CreateMap<GrvBloqueioModel, GrvBloqueioDTO>()
             .ForMember(dest => dest.BloqueioMotivo, opt => opt.MapFrom(src =>

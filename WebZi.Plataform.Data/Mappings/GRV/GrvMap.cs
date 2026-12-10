@@ -419,9 +419,9 @@ namespace WebZi.Plataform.Data.Mappings.GRV
                 .WithOne()
                 .HasForeignKey<GrvBloqueioModel>(p => p.IdGrv)
                 .OnDelete(DeleteBehavior.NoAction);
-            builder.HasOne(x => x.LeilaoVinculado)
-                .WithOne()
-                .HasForeignKey<LeilaoLoteModel>(x => x.LeilaoLoteId)
+            builder.HasMany(x => x.LeilaoVinculado)
+                .WithOne(x => x.Grv)
+                .HasForeignKey(x => x.GrvId)
                 .OnDelete(DeleteBehavior.NoAction);
         }
     }
