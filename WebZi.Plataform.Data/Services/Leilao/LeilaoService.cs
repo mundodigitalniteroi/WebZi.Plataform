@@ -1199,7 +1199,7 @@ namespace WebZi.Plataform.Data.Services.Leilao
                     FlagComboio = v.FlagComboio,
                     DataHoraRemocao = v.DataHoraRemocao,
                     DataHoraGuarda = v.DataHoraGuarda,
-                    IdStatusOperacao = v.Status.ToString(),
+                    IdStatusOperacao = v.Status,
                     IdGrv = v.IdGrv,
                     IdTarifaTipoVeiculo = v.IdTarifaTipoVeiculo,
                     IdCliente = v.IdCliente,
@@ -1242,9 +1242,6 @@ namespace WebZi.Plataform.Data.Services.Leilao
             if (string.IsNullOrWhiteSpace(parameters.Data))
                 erros.Add("A Data é obrigatória");
 
-            if (parameters.IdLeilao == null || parameters.IdLeilao <= 0)
-                erros.Add("O Identificador do Leilão é obrigatório");
-
             if (parameters.Sobra == 1)
             {
                 if (parameters.Leiloes == null || !parameters.Leiloes.Any(x => !string.IsNullOrWhiteSpace(x)))
@@ -1260,16 +1257,16 @@ namespace WebZi.Plataform.Data.Services.Leilao
             return erros;
         }
 
+        private static readonly string[] StatusPermitidos = { "V" };
+
         private IQueryable<ViewEstoqueVeiculosModel> BuildEstoqueQuery(
             ProcessosPreLeilaoParameters parameters,
             DateTime dataBase)
         {
-            var statusPermitidos = new[] { "G", "V", "L", "T", "1", "4" };
-
             var query = _context.Set<ViewEstoqueVeiculosModel>()
                 .AsNoTracking()
                 .Where(x => x.IdCliente == parameters.ClienteId &&
-                            statusPermitidos.Contains(x.Status));
+                            StatusPermitidos.Contains(x.Status));
 
             if (parameters.DepositosIds?.Any() == true)
                 query = query.Where(x => parameters.DepositosIds.Contains(x.IdDeposito));
@@ -1277,23 +1274,17 @@ namespace WebZi.Plataform.Data.Services.Leilao
             if (!string.IsNullOrWhiteSpace(parameters.NumeroProcesso))
                 query = query.Where(x => x.NumeroFormularioGrv == parameters.NumeroProcesso);
 
-            if (parameters.NumDiasPatio > 0)
+            var diasLimite = Math.Max(parameters.NumDiasPatio, parameters.NumDiasLeilao);
+            if (diasLimite > 0)
             {
-                var dataLimite = dataBase.Date.AddDays(-parameters.NumDiasPatio);
+                // Comparação SARGable (< dia seguinte à meia-noite) para permitir uso de índice em DataHoraGuarda
+                var dataLimiteExclusiva = dataBase.Date.AddDays(-diasLimite + 1);
                 query = query.Where(x => x.DataHoraGuarda != null &&
-                                         x.DataHoraGuarda.Value.Date <= dataLimite);
+                                         x.DataHoraGuarda < dataLimiteExclusiva);
             }
 
-            if (parameters.NumDiasLeilao > 0)
-            {
-                var dataLimiteLeilao = dataBase.Date.AddDays(-parameters.NumDiasLeilao);
-                query = query.Where(x => x.DataHoraGuarda != null &&
-                                         x.DataHoraGuarda.Value.Date <= dataLimiteLeilao);
-            }
-
-            query = parameters.Sobra == 1
-                ? AplicarFiltroSobra(query, parameters)
-                : AplicarFiltroSemLeilao(query);
+            if (parameters.Sobra == 1)
+                query = AplicarFiltroSobra(query, parameters);
 
             query = query.OrderBy(x => x.NumeroFormularioGrv);
 
@@ -1329,30 +1320,51 @@ namespace WebZi.Plataform.Data.Services.Leilao
             return query.Where(v => lotQuery.Any(l => l.GrvId == v.IdGrv));
         }
 
-        private IQueryable<ViewEstoqueVeiculosModel> AplicarFiltroSemLeilao(
-            IQueryable<ViewEstoqueVeiculosModel> query)
-        {
-            // GRVs que nunca foram para leilão
-            return query.Where(v => !_context.LeilaoLote.Any(l => l.GrvId == v.IdGrv));
-        }
-
         private async Task EnriquecerComLeilaoAnterior(List<PreLeilaoDTO> listagem, int idLeilaoAtual)
         {
-            var grvIds = listagem.Select(x => x.IdGrv).ToList();
+            var grvIds = listagem
+                .Select(x => (int?)x.IdGrv)
+                .Distinct()
+                .ToList();
 
-            var allLots = await _context.LeilaoLote
-                .Include(l => l.Leilao)
-                .Include(l => l.LeilaoLoteStatus)
-                .Where(l => grvIds.Contains((int)l.GrvId) && l.LeilaoId != idLeilaoAtual)
-                .AsNoTracking()
-                .ToListAsync();
+            var allLots = new List<(int GrvId, int LeilaoId, int LeilaoLoteId, string DescricaoLeilao, string DataLeilao, string DescricaoStatus)>();
+
+            foreach (var chunk in grvIds.Chunk(500))
+            {
+                var lotsQuery = _context.LeilaoLote
+                    .AsNoTracking()
+                    .Where(l => chunk.Contains(l.GrvId));
+
+                if (idLeilaoAtual > 0)
+                    lotsQuery = lotsQuery.Where(l => l.LeilaoId != idLeilaoAtual);
+
+                var chunkLots = await lotsQuery
+                    .Select(l => new
+                    {
+                        GrvId = l.GrvId!.Value,
+                        l.LeilaoId,
+                        l.LeilaoLoteId,
+                        DescricaoLeilao = l.Leilao.Descricao,
+                        DataLeilao = l.Leilao.DataLeilao,
+                        DescricaoStatus = l.LeilaoLoteStatus.Descricao
+                    })
+                    .ToListAsync();
+
+                foreach (var lot in chunkLots)
+                {
+                    allLots.Add((lot.GrvId, lot.LeilaoId, lot.LeilaoLoteId, lot.DescricaoLeilao, lot.DataLeilao, lot.DescricaoStatus));
+                }
+            }
+
+            if (allLots.Count == 0)
+                return;
 
             var lastLotsByGrv = allLots
                 .GroupBy(l => l.GrvId)
                 .ToDictionary(
                     g => g.Key,
                     g => g.OrderByDescending(l =>
-                            DateTime.TryParseExact(l.Leilao.DataLeilao, "dd/MM/yyyy",
+                            DateTime.TryParseExact(l.DataLeilao, "dd/MM/yyyy",
                                 CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
                                 ? d
                                 : DateTime.MinValue)
@@ -1367,10 +1379,10 @@ namespace WebZi.Plataform.Data.Services.Leilao
 
                 dto.IdLeilaoAnterior = lastLot.LeilaoId;
                 dto.IdLoteAnterior = lastLot.LeilaoLoteId;
-                dto.DescLeilaoAnterior = lastLot.Leilao.Descricao;
-                dto.DescStatusLoteAnterior = lastLot.LeilaoLoteStatus.Descricao;
+                dto.DescLeilaoAnterior = lastLot.DescricaoLeilao;
+                dto.DescStatusLoteAnterior = lastLot.DescricaoStatus;
 
-                if (DateTime.TryParseExact(lastLot.Leilao.DataLeilao, "dd/MM/yyyy",
+                if (DateTime.TryParseExact(lastLot.DataLeilao, "dd/MM/yyyy",
                         CultureInfo.InvariantCulture, DateTimeStyles.None, out var dataLeilao))
                 {
                     dto.DataLeilaoAnterior = dataLeilao;
