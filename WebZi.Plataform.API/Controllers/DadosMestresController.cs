@@ -27,6 +27,7 @@ using WebZi.Plataform.Data.Services.AutoridadeDivisoes;
 using WebZi.Plataform.Data.Services.Liberacao;
 using WebZi.Plataform.Data.Services.LiberacaoEspecial;
 using WebZi.Plataform.Domain.DTO.Liberacao;
+using WebZi.Plataform.Data.Services.Usuario;
 
 namespace WebZi.Plataform.API.Controllers
 {

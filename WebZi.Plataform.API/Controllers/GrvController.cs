@@ -323,11 +323,24 @@ namespace WebZi.Plataform.API.Controllers
             }
         }
 
+        /// <summary>
+        /// Exclui uma ou mais fotos vinculadas ao processo (GRV, GGV ou Atendimento).
+        /// </summary>
+        /// <remarks>
+        /// Valores aceitos para o parâmetro <c>Tipo</c>:
+        /// - <c>G</c>: Fotos do GRV (padrão)
+        /// - <c>V</c>: Fotos do GGV
+        /// - <c>A</c>: Foto do responsável no Atendimento
+        /// </remarks>
+        /// <param name="IdentificadorProcesso">Identificador do processo (GRV).</param>
+        /// <param name="IdentificadorUsuario">Identificador do usuário solicitante.</param>
+        /// <param name="ListagemIdentificadorTabelaOrigem">Lista de identificadores das fotos (RepositorioArquivoId) a serem excluídas.</param>
+        /// <param name="Tipo">Tipo da foto a ser excluída: "G" (GRV), "V" (GGV) ou "A" (Atendimento). Padrão: "G".</param>
         [HttpDelete("ExcluirFotos")]
         // TODO: [Authorize]
         [IgnoreAntiforgeryToken]
         public async Task<ActionResult<MensagemDTO>> ExcluirFotos(int IdentificadorProcesso, int IdentificadorUsuario,
-            [FromBody] List<int> ListagemIdentificadorTabelaOrigem)
+            [FromBody] List<int> ListagemIdentificadorTabelaOrigem, string Tipo = "G")
         {
             if (!ModelState.IsValid)
             {
@@ -340,7 +353,7 @@ namespace WebZi.Plataform.API.Controllers
             {
                 ResultView = await _provider
                     .GetService<GrvService>()
-                    .DeleteFotosAsync(IdentificadorProcesso, IdentificadorUsuario, ListagemIdentificadorTabelaOrigem);
+                    .DeleteFotosAsync(IdentificadorProcesso, IdentificadorUsuario, ListagemIdentificadorTabelaOrigem, Tipo);
 
                 return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
             }
@@ -632,6 +645,34 @@ namespace WebZi.Plataform.API.Controllers
                 return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
             }
         }
+
+        [HttpPatch("AtualizarStatusProcesso")]
+        public async Task<ActionResult<MensagemDTO>> AtualizarStatusProcesso(int IdentificadorProcesso, string IdentificadorStatusOperacao)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            MensagemDTO ResultView;
+
+
+            var userId = User.GetUserId().Value;
+            try
+            {
+                ResultView = await _provider
+                    .GetService<GrvService>()
+                    .UpdateStatusProcessoAsync(IdentificadorProcesso, IdentificadorStatusOperacao, userId);
+
+                return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
+            }
+            catch (Exception ex)
+            {
+                ResultView = MensagemViewHelper.SetInternalServerError(ex);
+
+                return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
+            }
+        } 
 
         [HttpGet("SelecionarPorIdentificador")]
         // TODO: [Authorize]

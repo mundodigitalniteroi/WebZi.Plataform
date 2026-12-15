@@ -2282,6 +2282,8 @@ public class FaturamentoService
             Grv = await _context.Grv
                 .Include(x => x.FaturamentoProduto)
                 .Include(x => x.TipoVeiculo)
+                .Include(x => x.Cor)
+                .Include(x => x.MarcaModelo)
                 .Include(x => x.Atendimento)
                 .Include(x => x.StatusOperacao)
                 .Include(x => x.Cliente)
@@ -2294,6 +2296,8 @@ public class FaturamentoService
             Grv = await _context.Grv
                 .Include(x => x.FaturamentoProduto)
                 .Include(x => x.TipoVeiculo)
+                .Include(x => x.Cor)
+                .Include(x => x.MarcaModelo)
                 .Include(x => x.Atendimento)
                 .Include(x => x.StatusOperacao)
                 .Include(x => x.Cliente)
@@ -2431,41 +2435,37 @@ public class FaturamentoService
             .ValidateClienteDepositoAsync(model.IdentificadorCliente.Value, model.IdentificadorDeposito.Value);
         if (Grv.FlagComboio == "S")
             model.IsComboio = true;
-        if (!Grv.Placa.IsNullOrWhiteSpace() || !Grv.Chassi.IsNullOrWhiteSpace())
+        ResultView.Veiculo = new DetranRioVeiculoDTO
         {
-            var detranHubService = _detranHubOptions != null
-                ? new DetranHubService(_httpClientFactory, _mapper, _detranHubOptions)
-                : new DetranHubService(_httpClientFactory, _mapper);
-
-            string placa = Grv.Placa.IsPlaca() ? Grv.Placa : null;
-            string chassi = placa == null ? Grv.Chassi : null;
-
-            var detranHubResult = await detranHubService.SearchToPlateOrChassi(placa, chassi, ct);
-
-            if (detranHubResult?.Veiculo != null)
-            {
-                ResultView.Veiculo = _mapper.Map<DetranRioVeiculoDTO>(detranHubResult.Veiculo);
-                ResultView.Veiculo.Mensagem = detranHubResult.Mensagem;
-            }
-            else
-            {
-                ResultView.Veiculo = new DetranRioVeiculoDTO
+            Placa = Grv.Placa,
+            Chassi = Grv.Chassi,
+            Renavam = Grv.Renavam,
+            Uf = Grv.VeiculoUF,
+            Cor = Grv.Cor != null
+                ? new CorDTO
                 {
-                    Mensagem = detranHubResult?.Mensagem ?? MensagemViewHelper.SetNotFound("Veículo não encontrado")
-                };
-            }
-
-            if (ResultView.Veiculo.Mensagem.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
-            {
-                // ResultView.Mensagem = MensagemViewHelper.SetNewMessages(ResultView.Mensagem, ResultView.Veiculo.Mensagem);
-            }
-            else if (ResultView.Veiculo.TipoVeiculo == null)
-            {
-                ResultView.Mensagem = MensagemViewHelper.SetNewMessage(ResultView.Mensagem,
-                    "Tipo do Veículo não retornado pelo Serviço do Departamento Estadual de Trânsito",
-                    MensagemTipoAvisoEnum.Alerta);
-            }
-        }
+                    IdentificadorCor = Grv.Cor.CorId,
+                    Cor = Grv.Cor.Cor,
+                    CorSecundaria = Grv.Cor.CorSecundaria
+                }
+                : null,
+            MarcaModelo = Grv.MarcaModelo != null
+                ? new MarcaModeloDTO
+                {
+                    IdentificadorMarcaModelo = Grv.MarcaModelo.MarcaModeloId,
+                    MarcaModelo = Grv.MarcaModelo.MarcaModelo
+                }
+                : null,
+            TipoVeiculo = Grv.TipoVeiculo != null
+                ? new TipoVeiculoDTO
+                {
+                    IdentificadorTipoVeiculo = Grv.TipoVeiculo.TipoVeiculoId,
+                    Descricao = Grv.TipoVeiculo.Descricao,
+                    FlagNaoRequerCnhNaLiberacao = Grv.TipoVeiculo.FlagNaoRequerCnhNaLiberacao
+                }
+                : null,
+            Mensagem = MensagemViewHelper.SetOk()
+        };
 
         if (ResultView.Mensagem.AvisosImpeditivos.Count + ResultView.Mensagem.Erros.Count > 0)
         {
@@ -2949,78 +2949,26 @@ public class FaturamentoService
         }
     }
 
-    private async Task<DetranRioVeiculoDTO> ObterVeiculoDTOAsync(VeiculoConsultaInfo veiculoInfo)
+    private Task<DetranRioVeiculoDTO> ObterVeiculoDTOAsync(VeiculoConsultaInfo veiculoInfo)
     {
         if (veiculoInfo == null)
         {
-            return null;
+            return Task.FromResult<DetranRioVeiculoDTO>(null);
         }
 
-        DetranRioVeiculoDTO veiculoDTO = null;
-
-        if (!veiculoInfo.Placa.IsNullOrWhiteSpace() || !veiculoInfo.Chassi.IsNullOrWhiteSpace())
+        var veiculoDTO = new DetranRioVeiculoDTO
         {
-            try
-            {
-                var detranHubService = _detranHubOptions != null
-                    ? new DetranHubService(_httpClientFactory, _mapper, _detranHubOptions)
-                    : new DetranHubService(_httpClientFactory, _mapper);
+            Placa = veiculoInfo.Placa,
+            Chassi = veiculoInfo.Chassi,
+            Renavam = veiculoInfo.Renavam,
+            Uf = veiculoInfo.Uf,
+            Cor = veiculoInfo.Cor,
+            MarcaModelo = veiculoInfo.MarcaModelo,
+            TipoVeiculo = veiculoInfo.TipoVeiculo,
+            Mensagem = MensagemViewHelper.SetOk()
+        };
 
-                string placa = veiculoInfo.Placa.IsPlaca() ? veiculoInfo.Placa : null;
-                string chassi = placa == null ? veiculoInfo.Chassi : null;
-
-                var detranHubResult = await detranHubService.SearchToPlateOrChassi(placa, chassi);
-
-                if (detranHubResult?.Veiculo != null)
-                {
-                    veiculoDTO = _mapper.Map<DetranRioVeiculoDTO>(detranHubResult.Veiculo);
-                    veiculoDTO.Mensagem = detranHubResult.Mensagem;
-                }
-            }
-            catch
-            {
-                // Falha no serviço externo não impede exibição dos dados do GRV
-            }
-        }
-
-        if (veiculoDTO == null)
-        {
-            veiculoDTO = new DetranRioVeiculoDTO
-            {
-                Placa = veiculoInfo.Placa,
-                Chassi = veiculoInfo.Chassi,
-                Renavam = veiculoInfo.Renavam,
-                Uf = veiculoInfo.Uf,
-                Cor = veiculoInfo.Cor,
-                MarcaModelo = veiculoInfo.MarcaModelo,
-                TipoVeiculo = veiculoInfo.TipoVeiculo,
-                Mensagem = MensagemViewHelper.SetOk()
-            };
-        }
-        else
-        {
-            if (string.IsNullOrWhiteSpace(veiculoDTO.Placa)) veiculoDTO.Placa = veiculoInfo.Placa;
-            if (string.IsNullOrWhiteSpace(veiculoDTO.Chassi)) veiculoDTO.Chassi = veiculoInfo.Chassi;
-            if (string.IsNullOrWhiteSpace(veiculoDTO.Renavam)) veiculoDTO.Renavam = veiculoInfo.Renavam;
-            if (string.IsNullOrWhiteSpace(veiculoDTO.Uf)) veiculoDTO.Uf = veiculoInfo.Uf;
-            if (veiculoDTO.Cor == null && veiculoInfo.Cor != null)
-            {
-                veiculoDTO.Cor = veiculoInfo.Cor;
-            }
-
-            if (veiculoDTO.MarcaModelo == null && veiculoInfo.MarcaModelo != null)
-            {
-                veiculoDTO.MarcaModelo = veiculoInfo.MarcaModelo;
-            }
-
-            if ((veiculoDTO.TipoVeiculo == null || veiculoDTO.TipoVeiculo.IdentificadorTipoVeiculo <= 0) &&
-                veiculoInfo.TipoVeiculo != null)
-            {
-                veiculoDTO.TipoVeiculo = veiculoInfo.TipoVeiculo;
-            }
-        }
-
-        return veiculoDTO;
+        return Task.FromResult(veiculoDTO);
     }
 
     private async Task<GrvConsultaDados> ObterGrvConsultaDadosAsync(int grvId, CancellationToken ct)
@@ -3694,7 +3642,7 @@ public class FaturamentoService
                         .Select(nfc => new
                         {
                             Valor = nfc.FaturamentoComposicao != null
-                                ? (decimal?)nfc.FaturamentoComposicao.ValorComposicao
+                                ? (decimal?)nfc.FaturamentoComposicao.ValorFaturado
                                 : null,
 
                             Servico = nfc.FaturamentoComposicao != null &&

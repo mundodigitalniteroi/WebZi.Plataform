@@ -82,6 +82,40 @@ namespace WebZi.Plataform.Domain.Services.GRV
             _provider = provider;
             _httpClientFactory = httpClientFactory;
         }
+        
+        public async Task<MensagemDTO> UpdateStatusProcessoAsync(int GrvId, string statusId, int UsuarioId,
+            CancellationToken ct = default)
+        {
+            MensagemDTO ResultView = ValidateInputGrv(GrvId, UsuarioId);
+
+            if (ResultView.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
+            {
+                return ResultView;
+            }
+
+            var Grv = await _context.Grv.AsTracking()
+                .Include(x => x.StatusOperacao)
+                .FirstOrDefaultAsync(x => x.GrvId == GrvId, cancellationToken: ct);
+            if (Grv.StatusOperacao.StatusOperacaoId == statusId)
+            {
+                return MensagemViewHelper.SetBadRequest(
+                    $"O Status já está definido como: {Grv.StatusOperacao.Descricao}");
+            }
+            try
+            {
+                Grv.StatusOperacaoId = statusId;
+                Grv.UsuarioAlteracaoId = UsuarioId;
+                Grv.DataAlteracao = DateTime.Now;
+                await _context.SaveChangesAsync(ct);
+            }
+            catch (Exception ex)
+            {
+                ResultView = MensagemViewHelper.SetBadRequest(MensagemPadraoEnum.ErroInternoPadrao);
+                return ResultView;
+            }
+
+            return MensagemViewHelper.SetCreateSuccess();
+        }
 
         public async Task<MensagemDTO> CreateAssinaturaAgenteAsync(int GrvId, int UsuarioId, byte[] Imagem,
             CancellationToken ct = default)
@@ -1296,7 +1330,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
         }
 
         public async Task<MensagemDTO> DeleteFotosAsync(int GrvId, int UsuarioId, List<int> ListagemTabelaOrigemId,
-            CancellationToken ct = default)
+            string Tipo = "G", CancellationToken ct = default)
         {
             MensagemDTO ResultView = ValidateInputGrv(GrvId, UsuarioId);
 
@@ -1305,14 +1339,54 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 return ResultView;
             }
 
-            if (ListagemTabelaOrigemId.Count == 0)
+            if (ListagemTabelaOrigemId == null || ListagemTabelaOrigemId.Count == 0)
             {
                 return MensagemViewHelper.SetBadRequest("Informe os Identificadores das Fotos");
             }
 
+            string tipoNormalizado = (Tipo ?? "G").Trim().ToUpperInvariant();
+            string codigoTabelaOrigem;
+            string[] statusPermitidos;
+            int tabelaOrigemId = GrvId;
+
+            switch (tipoNormalizado)
+            {
+                case "G":
+                    codigoTabelaOrigem = BucketNomeTabelaOrigemEnum.FotoVeiculoGRV;
+                    statusPermitidos = new[] { "E", "G", "L", "R", "T", "U", "V" };
+                    break;
+
+                case "V":
+                    codigoTabelaOrigem = BucketNomeTabelaOrigemEnum.FotoVeiculoGGV;
+                    statusPermitidos = new[] { "E", "B", "D", "G", "L", "R", "T", "U", "V" };
+                    break;
+
+                case "A":
+                    codigoTabelaOrigem = BucketNomeTabelaOrigemEnum.AtendimentoFotoResponsavel;
+                    statusPermitidos = new[] { "E", "B", "D", "G", "L", "R", "T", "U", "V" };
+
+                    int? atendimentoId = await _context.Atendimento
+                        .AsNoTracking()
+                        .Where(x => x.GrvId == GrvId)
+                        .Select(x => (int?)x.AtendimentoId)
+                        .FirstOrDefaultAsync(ct);
+
+                    if (!atendimentoId.HasValue)
+                    {
+                        return MensagemViewHelper.SetBadRequest("Este Processo não possui um Atendimento cadastrado.");
+                    }
+
+                    tabelaOrigemId = atendimentoId.Value;
+                    break;
+
+                default:
+                    return MensagemViewHelper.SetBadRequest(
+                        "Tipo de foto inválido. Informe 'G' (GRV), 'V' (GGV) ou 'A' (Atendimento).");
+            }
+
             GrvModel Grv = await GetStatusByIdAsync(GrvId, ct);
 
-            if (!new[] { "E", "G", "L", "R", "T", "U", "V" }.Contains(Grv.StatusOperacaoId))
+            if (!statusPermitidos.Contains(Grv.StatusOperacaoId))
             {
                 return MensagemViewHelper.SetBadRequest(
                     $"O Status atual deste Processo não permite a exclusão de Fotos. Status atual: {Grv.StatusOperacao.Descricao}");
@@ -1320,9 +1394,9 @@ namespace WebZi.Plataform.Domain.Services.GRV
 
             List<BucketArquivoModel> BucketArquivos = await _context.BucketArquivo
                 .Include(x => x.BucketNomeTabelaOrigem)
-                .Where(x => x.TabelaOrigemId != GrvId
+                .Where(x => x.TabelaOrigemId != tabelaOrigemId
                             && ListagemTabelaOrigemId.Contains(x.RepositorioArquivoId)
-                            && x.BucketNomeTabelaOrigem.Codigo == BucketNomeTabelaOrigemEnum.FotoVeiculoGRV)
+                            && x.BucketNomeTabelaOrigem.Codigo == codigoTabelaOrigem)
                 .AsNoTracking()
                 .ToListAsync(ct);
 
@@ -1342,7 +1416,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
             }
 
             int totalExcluido = new BucketService(_context, _httpClientFactory)
-                .DeleteFiles(BucketNomeTabelaOrigemEnum.FotoVeiculoGRV, ListagemTabelaOrigemId, true);
+                .DeleteFiles(codigoTabelaOrigem, ListagemTabelaOrigemId, true);
 
             return MensagemViewHelper.SetFound(totalExcluido, "Foto(s) excluída(s) com sucesso");
         }

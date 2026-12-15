@@ -96,6 +96,21 @@ namespace WebZi.Plataform.CrossCutting.Strings
                 .Trim() : input;
         }
 
+        private static readonly Regex _regexSpecialCharacters = new("[^a-zA-Z0-9\\s]", RegexOptions.Compiled);
+        private static readonly Regex _regexMultipleSpaces = new("\\s+", RegexOptions.Compiled);
+
+        public static string RemoveSpecialCharacters(this string input)
+        {
+            if (input.IsNullOrWhiteSpace())
+            {
+                return input;
+            }
+
+            string normalized = input.Normalize();
+            string cleaned = _regexSpecialCharacters.Replace(normalized, string.Empty);
+            return _regexMultipleSpaces.Replace(cleaned, " ").Trim();
+        }
+
         public static string RemoveString(this string input, string oldValue)
         {
             return !input.IsNull() ? input.Replace(oldValue, string.Empty) : input;

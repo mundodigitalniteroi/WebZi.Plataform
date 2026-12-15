@@ -986,54 +986,53 @@ namespace WebZi.Plataform.Data.Services.Atendimento
 
                     DataCadastro = DataHoraPorDeposito,
 
-                    ResponsavelNome = AtendimentoInput.ResponsavelNome.ToUpperTrim(),
+                    ResponsavelNome = AtendimentoInput.ResponsavelNome.RemoveSpecialCharacters().ToUpperTrim(),
 
-                    ResponsavelDocumento = AtendimentoInput.ResponsavelDocumento?.Replace(".", "").Replace("/", "")
-                        .Replace("-", ""),
+                    ResponsavelDocumento = AtendimentoInput.ResponsavelDocumento.GetNumbers(),
 
-                    ResponsavelCnh = AtendimentoInput.ResponsavelCNH,
+                    ResponsavelCnh = AtendimentoInput.ResponsavelCNH.GetNumbers(),
 
-                    ResponsavelEndereco = AtendimentoInput.ResponsavelEndereco.ToUpperTrim(),
+                    ResponsavelEndereco = AtendimentoInput.ResponsavelEndereco.RemoveSpecialCharacters().ToUpperTrim(),
 
-                    ResponsavelNumero = AtendimentoInput.ResponsavelNumero.ToUpperTrim(),
+                    ResponsavelNumero = AtendimentoInput.ResponsavelNumero.RemoveSpecialCharacters().ToUpperTrim(),
 
-                    ResponsavelComplemento = AtendimentoInput.ResponsavelComplemento.ToUpperTrim(),
+                    ResponsavelComplemento = AtendimentoInput.ResponsavelComplemento.RemoveSpecialCharacters().ToUpperTrim(),
 
-                    ResponsavelBairro = AtendimentoInput.ResponsavelBairro.ToUpperTrim(),
+                    ResponsavelBairro = AtendimentoInput.ResponsavelBairro.RemoveSpecialCharacters().ToUpperTrim(),
 
-                    ResponsavelMunicipio = AtendimentoInput.ResponsavelMunicipio.ToUpperTrim(),
+                    ResponsavelMunicipio = AtendimentoInput.ResponsavelMunicipio.RemoveSpecialCharacters().ToUpperTrim(),
 
-                    ResponsavelUF = AtendimentoInput.ResponsavelUF.ToUpperTrim(),
+                    ResponsavelUF = AtendimentoInput.ResponsavelUF.RemoveSpecialCharacters().ToUpperTrim(),
 
-                    ResponsavelCEP = AtendimentoInput.ResponsavelCEP?.Replace("-", ""),
+                    ResponsavelCEP = AtendimentoInput.ResponsavelCEP.GetNumbers(),
 
-                    ResponsavelDDD = AtendimentoInput.ResponsavelDDD,
+                    ResponsavelDDD = AtendimentoInput.ResponsavelDDD.GetNumbers(),
 
-                    ResponsavelTelefone = AtendimentoInput.ResponsavelTelefone?.Replace("-", ""),
+                    ResponsavelTelefone = AtendimentoInput.ResponsavelTelefone.GetNumbers(),
 
-                    ProprietarioNome = AtendimentoInput.ProprietarioNome.ToUpperTrim(),
+                    ProprietarioNome = AtendimentoInput.ProprietarioNome.RemoveSpecialCharacters().ToUpperTrim(),
 
                     ProprietarioTipoDocumentoId = AtendimentoInput.IdentificadorProprietarioTipoDocumento,
 
-                    ProprietarioDocumento = AtendimentoInput.ProprietarioDocumento,
+                    ProprietarioDocumento = AtendimentoInput.ProprietarioDocumento.GetNumbers(),
 
-                    ProprietarioEndereco = AtendimentoInput.ProprietarioEndereco.ToUpperTrim(),
+                    ProprietarioEndereco = AtendimentoInput.ProprietarioEndereco.RemoveSpecialCharacters().ToUpperTrim(),
 
-                    ProprietarioNumero = AtendimentoInput.ProprietarioNumero.ToUpperTrim(),
+                    ProprietarioNumero = AtendimentoInput.ProprietarioNumero.RemoveSpecialCharacters().ToUpperTrim(),
 
-                    ProprietarioComplemento = AtendimentoInput.ProprietarioComplemento.ToUpperTrim(),
+                    ProprietarioComplemento = AtendimentoInput.ProprietarioComplemento.RemoveSpecialCharacters().ToUpperTrim(),
 
-                    ProprietarioBairro = AtendimentoInput.ProprietarioBairro.ToUpperTrim(),
+                    ProprietarioBairro = AtendimentoInput.ProprietarioBairro.RemoveSpecialCharacters().ToUpperTrim(),
 
-                    ProprietarioMunicipio = AtendimentoInput.ProprietarioMunicipio.ToUpperTrim(),
+                    ProprietarioMunicipio = AtendimentoInput.ProprietarioMunicipio.RemoveSpecialCharacters().ToUpperTrim(),
 
-                    ProprietarioUF = AtendimentoInput.ProprietarioUF.ToUpperTrim(),
+                    ProprietarioUF = AtendimentoInput.ProprietarioUF.RemoveSpecialCharacters().ToUpperTrim(),
 
-                    ProprietarioCEP = AtendimentoInput.ProprietarioCEP?.Replace("-", ""),
+                    ProprietarioCEP = AtendimentoInput.ProprietarioCEP.GetNumbers(),
 
-                    ProprietarioDDD = AtendimentoInput.ProprietarioDDD,
+                    ProprietarioDDD = AtendimentoInput.ProprietarioDDD.GetNumbers(),
 
-                    ProprietarioTelefone = AtendimentoInput.ProprietarioTelefone?.Replace("-", ""),
+                    ProprietarioTelefone = AtendimentoInput.ProprietarioTelefone.GetNumbers(),
                     FormaLiberacao = null,
                     FormaLiberacaoCNH = null,
                     FormaLiberacaoCPF = null,
@@ -1043,32 +1042,31 @@ namespace WebZi.Plataform.Data.Services.Atendimento
 
                 if (Grv.Cliente.FlagEmissaoNotaFiscal == "S")
                 {
-                    Atendimento.NotaFiscalNome = AtendimentoInput.NotaFiscalNome.ToUpperTrim();
+                    Atendimento.NotaFiscalNome = AtendimentoInput.NotaFiscalNome.RemoveSpecialCharacters().ToUpperTrim();
 
-                    Atendimento.NotaFiscalDocumento = AtendimentoInput.NotaFiscalDocumento?.Replace(".", "").Replace("/", "")
-                        .Replace("-", "");
+                    Atendimento.NotaFiscalDocumento = AtendimentoInput.NotaFiscalDocumento.GetNumbers();
 
-                    Atendimento.NotaFiscalEndereco = AtendimentoInput.NotaFiscalEndereco.ToUpperTrim();
+                    Atendimento.NotaFiscalEndereco = AtendimentoInput.NotaFiscalEndereco.RemoveSpecialCharacters().ToUpperTrim();
 
-                    Atendimento.NotaFiscalNumero = AtendimentoInput.NotaFiscalNumero.ToUpperTrim();
+                    Atendimento.NotaFiscalNumero = AtendimentoInput.NotaFiscalNumero.RemoveSpecialCharacters().ToUpperTrim();
 
-                    Atendimento.NotaFiscalComplemento = AtendimentoInput.NotaFiscalComplemento.ToUpperTrim();
+                    Atendimento.NotaFiscalComplemento = AtendimentoInput.NotaFiscalComplemento.RemoveSpecialCharacters().ToUpperTrim();
 
-                    Atendimento.NotaFiscalBairro = AtendimentoInput.NotaFiscalBairro.ToUpperTrim();
+                    Atendimento.NotaFiscalBairro = AtendimentoInput.NotaFiscalBairro.RemoveSpecialCharacters().ToUpperTrim();
 
-                    Atendimento.NotaFiscalMunicipio = AtendimentoInput.NotaFiscalMunicipio.ToUpperTrim();
+                    Atendimento.NotaFiscalMunicipio = AtendimentoInput.NotaFiscalMunicipio.RemoveSpecialCharacters().ToUpperTrim();
 
-                    Atendimento.NotaFiscalUF = AtendimentoInput.NotaFiscalUF.ToUpperTrim();
+                    Atendimento.NotaFiscalUF = AtendimentoInput.NotaFiscalUF.RemoveSpecialCharacters().ToUpperTrim();
 
-                    Atendimento.NotaFiscalCEP = AtendimentoInput.NotaFiscalCEP?.Replace("-", "");
+                    Atendimento.NotaFiscalCEP = AtendimentoInput.NotaFiscalCEP.GetNumbers();
 
-                    Atendimento.NotaFiscalDDD = AtendimentoInput.NotaFiscalDDD;
+                    Atendimento.NotaFiscalDDD = AtendimentoInput.NotaFiscalDDD.GetNumbers();
 
-                    Atendimento.NotaFiscalTelefone = AtendimentoInput.NotaFiscalTelefone?.Replace("-", "");
+                    Atendimento.NotaFiscalTelefone = AtendimentoInput.NotaFiscalTelefone.GetNumbers();
 
                     Atendimento.NotaFiscalEmail = AtendimentoInput.NotaFiscalEmail.ToLowerTrim();
 
-                    Atendimento.NotaFiscalInscricaoMunicipal = AtendimentoInput.NotaFiscalInscricaoMunicipal.ToUpperTrim();
+                    Atendimento.NotaFiscalInscricaoMunicipal = AtendimentoInput.NotaFiscalInscricaoMunicipal.RemoveSpecialCharacters().ToUpperTrim();
                 }
 
                 #endregion Dados do Atendimento
@@ -1410,56 +1408,51 @@ namespace WebZi.Plataform.Data.Services.Atendimento
                 Atendimento.GrvId = Parameters.IdentificadorProcesso;
                 Atendimento.QualificacaoResponsavelId = Parameters.IdentificadorQualificacaoResponsavel;
                 Atendimento.UsuarioAlteracaoId = Parameters.IdentificadorUsuario;
-                Atendimento.ResponsavelNome = Parameters.ResponsavelNome.ToUpperTrim();
-                Atendimento.ResponsavelDocumento = Parameters.ResponsavelDocumento?.Replace(".", "")
-                    .Replace("/", "")
-                    .Replace("-", "");
-                Atendimento.ResponsavelCnh = Parameters.ResponsavelCNH;
-                Atendimento.ResponsavelEndereco = Parameters.ResponsavelEndereco.ToUpperTrim();
-                Atendimento.ResponsavelNumero = Parameters.ResponsavelNumero.ToUpperTrim();
-                Atendimento.ResponsavelComplemento = Parameters.ResponsavelComplemento.ToUpperTrim();
-                Atendimento.ResponsavelBairro = Parameters.ResponsavelBairro.ToUpperTrim();
-                Atendimento.ResponsavelMunicipio = Parameters.ResponsavelMunicipio.ToUpperTrim();
-                Atendimento.ResponsavelUF = Parameters.ResponsavelUF.ToUpperTrim();
-                Atendimento.ResponsavelCEP = Parameters.ResponsavelCEP?.Replace("-", "");
-                Atendimento.ResponsavelDDD = Parameters.ResponsavelDDD ?? "";
-                Atendimento.ResponsavelTelefone = Parameters.ResponsavelTelefone?.Replace("-", "") ?? "";
-                Atendimento.ProprietarioNome = Parameters.ProprietarioNome.ToUpperTrim();
+                Atendimento.ResponsavelNome = Parameters.ResponsavelNome.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.ResponsavelDocumento = Parameters.ResponsavelDocumento.GetNumbers();
+                Atendimento.ResponsavelCnh = Parameters.ResponsavelCNH.GetNumbers();
+                Atendimento.ResponsavelEndereco = Parameters.ResponsavelEndereco.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.ResponsavelNumero = Parameters.ResponsavelNumero.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.ResponsavelComplemento = Parameters.ResponsavelComplemento.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.ResponsavelBairro = Parameters.ResponsavelBairro.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.ResponsavelMunicipio = Parameters.ResponsavelMunicipio.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.ResponsavelUF = Parameters.ResponsavelUF.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.ResponsavelCEP = Parameters.ResponsavelCEP.GetNumbers();
+                Atendimento.ResponsavelDDD = Parameters.ResponsavelDDD.GetNumbers() ?? "";
+                Atendimento.ResponsavelTelefone = Parameters.ResponsavelTelefone.GetNumbers() ?? "";
+                Atendimento.ProprietarioNome = Parameters.ProprietarioNome.RemoveSpecialCharacters().ToUpperTrim();
                 Atendimento.ProprietarioTipoDocumentoId = Parameters.IdentificadorProprietarioTipoDocumento;
-                Atendimento.ProprietarioDocumento = Parameters.ProprietarioDocumento;
-                Atendimento.ProprietarioEndereco = Parameters.ProprietarioEndereco.ToUpperTrim();
-                Atendimento.ProprietarioNumero = Parameters.ProprietarioNumero.ToUpperTrim();
-                Atendimento.ProprietarioComplemento = Parameters.ProprietarioComplemento.ToUpperTrim();
-                Atendimento.ProprietarioBairro = Parameters.ProprietarioBairro.ToUpperTrim();
-                Atendimento.ProprietarioMunicipio = Parameters.ProprietarioMunicipio.ToUpperTrim();
-                Atendimento.ProprietarioUF = Parameters.ProprietarioUF.ToUpperTrim();
-                Atendimento.ProprietarioCEP = Parameters.ProprietarioCEP?.Replace("-", "");
-                Atendimento.ProprietarioDDD = Parameters.ProprietarioDDD;
-                Atendimento.ProprietarioTelefone = Parameters.ProprietarioTelefone?.Replace("-", "");
-                Atendimento.FormaLiberacao = Parameters.FormaLiberacao.ToUpperTrim();
-                Atendimento.FormaLiberacaoCNH = Parameters.FormaLiberacaoCNH;
-                Atendimento.FormaLiberacaoCPF = Parameters.FormaLiberacaoCPF?.Replace(".", "").Replace(";", "")
-                    .Replace("-", "");
-                Atendimento.FormaLiberacaoNome = Parameters.FormaLiberacaoNome.ToUpperTrim();
-                Atendimento.FormaLiberacaoPlaca = Parameters.FormaLiberacaoPlaca?.Replace("-", "").ToUpperTrim();
+                Atendimento.ProprietarioDocumento = Parameters.ProprietarioDocumento.GetNumbers();
+                Atendimento.ProprietarioEndereco = Parameters.ProprietarioEndereco.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.ProprietarioNumero = Parameters.ProprietarioNumero.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.ProprietarioComplemento = Parameters.ProprietarioComplemento.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.ProprietarioBairro = Parameters.ProprietarioBairro.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.ProprietarioMunicipio = Parameters.ProprietarioMunicipio.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.ProprietarioUF = Parameters.ProprietarioUF.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.ProprietarioCEP = Parameters.ProprietarioCEP.GetNumbers();
+                Atendimento.ProprietarioDDD = Parameters.ProprietarioDDD.GetNumbers();
+                Atendimento.ProprietarioTelefone = Parameters.ProprietarioTelefone.GetNumbers();
+                Atendimento.FormaLiberacao = Parameters.FormaLiberacao.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.FormaLiberacaoCNH = Parameters.FormaLiberacaoCNH.GetNumbers();
+                Atendimento.FormaLiberacaoCPF = Parameters.FormaLiberacaoCPF.GetNumbers();
+                Atendimento.FormaLiberacaoNome = Parameters.FormaLiberacaoNome.RemoveSpecialCharacters().ToUpperTrim();
+                Atendimento.FormaLiberacaoPlaca = Parameters.FormaLiberacaoPlaca.RemoveSpecialCharacters().ToUpperTrim();
                 if (grvInfo?.FlagEmissaoNotaFiscal == "S")
                 {
-                    Atendimento.NotaFiscalNome = Parameters.NotaFiscalNome.ToUpperTrim();
-                    Atendimento.NotaFiscalDocumento = Parameters.NotaFiscalDocumento?.Replace(".", "")
-                        .Replace("/", "")
-                        .Replace("-", "");
-                    Atendimento.NotaFiscalEndereco = Parameters.NotaFiscalEndereco.ToUpperTrim();
-                    Atendimento.NotaFiscalNumero = Parameters.NotaFiscalNumero.ToUpperTrim();
-                    Atendimento.NotaFiscalComplemento = Parameters.NotaFiscalComplemento.ToUpperTrim();
-                    Atendimento.NotaFiscalBairro = Parameters.NotaFiscalBairro.ToUpperTrim();
-                    Atendimento.NotaFiscalMunicipio = Parameters.NotaFiscalMunicipio.ToUpperTrim();
-                    Atendimento.NotaFiscalUF = Parameters.NotaFiscalUF.ToUpperTrim();
-                    Atendimento.NotaFiscalCEP = Parameters.NotaFiscalCEP?.Replace("-", "");
-                    Atendimento.NotaFiscalDDD = Parameters.NotaFiscalDDD;
-                    Atendimento.NotaFiscalTelefone = Parameters.NotaFiscalTelefone?.Replace("-", "");
+                    Atendimento.NotaFiscalNome = Parameters.NotaFiscalNome.RemoveSpecialCharacters().ToUpperTrim();
+                    Atendimento.NotaFiscalDocumento = Parameters.NotaFiscalDocumento.GetNumbers();
+                    Atendimento.NotaFiscalEndereco = Parameters.NotaFiscalEndereco.RemoveSpecialCharacters().ToUpperTrim();
+                    Atendimento.NotaFiscalNumero = Parameters.NotaFiscalNumero.RemoveSpecialCharacters().ToUpperTrim();
+                    Atendimento.NotaFiscalComplemento = Parameters.NotaFiscalComplemento.RemoveSpecialCharacters().ToUpperTrim();
+                    Atendimento.NotaFiscalBairro = Parameters.NotaFiscalBairro.RemoveSpecialCharacters().ToUpperTrim();
+                    Atendimento.NotaFiscalMunicipio = Parameters.NotaFiscalMunicipio.RemoveSpecialCharacters().ToUpperTrim();
+                    Atendimento.NotaFiscalUF = Parameters.NotaFiscalUF.RemoveSpecialCharacters().ToUpperTrim();
+                    Atendimento.NotaFiscalCEP = Parameters.NotaFiscalCEP.GetNumbers();
+                    Atendimento.NotaFiscalDDD = Parameters.NotaFiscalDDD.GetNumbers();
+                    Atendimento.NotaFiscalTelefone = Parameters.NotaFiscalTelefone.GetNumbers();
                     Atendimento.NotaFiscalEmail = Parameters.NotaFiscalEmail.ToLowerTrim();
                     Atendimento.NotaFiscalInscricaoMunicipal =
-                        Parameters.NotaFiscalInscricaoMunicipal.ToUpperTrim();
+                        Parameters.NotaFiscalInscricaoMunicipal.RemoveSpecialCharacters().ToUpperTrim();
                 }
 
                 Atendimento.DataAlteracao = DateTime.Now;
@@ -2304,6 +2297,7 @@ namespace WebZi.Plataform.Data.Services.Atendimento
             {
                 ResultView.Listagem.Add(new ImageDTO
                 {
+                    Identificador = BucketArquivo.RepositorioArquivoId,
                     Imagem = BucketArquivo.Url
                 });
 
