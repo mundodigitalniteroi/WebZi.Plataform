@@ -373,10 +373,10 @@ namespace WebZi.Plataform.Data.Services.WebServices
             List<string> result;
             try
             {
-                 var response = await ClientConfig("http://localhost:8655/WSnfse.asmx")
-                     .GerarNotaFiscalAsync(grvId, usuarioId, config.IsDev);
-                //var response = await ClientConfig(WebServiceUrl.Url)
-                //    .GerarNotaFiscalAsync(grvId, usuarioId, config.IsDev);
+                 //var response = await ClientConfig("http://localhost:8655/WSnfse.asmx")
+                 //    .GerarNotaFiscalAsync(grvId, usuarioId, config.IsDev);
+                var response = await ClientConfig(WebServiceUrl.Url)
+                    .GerarNotaFiscalAsync(grvId, usuarioId, config.IsDev);
 
                 result = response?.Body?.GerarNotaFiscalResult;
             }
