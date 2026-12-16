@@ -47,6 +47,7 @@ using WebZi.Plataform.Domain.Models.Usuario;
 using WebZi.Plataform.Domain.Models.Veiculo;
 using WebZi.Plataform.Domain.Models.WebServices.Boleto;
 using WebZi.Plataform.Domain.ViewModel.GGV;
+using WebZi.Plataform.Domain.ViewModel.GRV.Atualizar;
 using WebZi.Plataform.Domain.ViewModel.GRV.Cadastro;
 using WebZi.Plataform.Domain.ViewModel.GRV.Pesquisa;
 using WebZi.Plataform.Domain.ViewModel.GRV.Situacao;
@@ -83,38 +84,203 @@ namespace WebZi.Plataform.Domain.Services.GRV
             _httpClientFactory = httpClientFactory;
         }
         
-        public async Task<MensagemDTO> UpdateStatusProcessoAsync(int GrvId, string statusId, int UsuarioId,
+        public async Task<MensagemDTO> UpdateStatusProcessoAsync(GrvAtualizarStatusParameters parameters, int UsuarioId,
             CancellationToken ct = default)
         {
-            MensagemDTO ResultView = ValidateInputGrv(GrvId, UsuarioId);
-
-            if (ResultView.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
+            if (parameters == null)
             {
-                return ResultView;
+                return MensagemViewHelper.SetBadRequest("Parâmetros inválidos");
             }
 
-            var Grv = await _context.Grv.AsTracking()
-                .Include(x => x.StatusOperacao)
-                .FirstOrDefaultAsync(x => x.GrvId == GrvId, cancellationToken: ct);
-            if (Grv.StatusOperacao.StatusOperacaoId == statusId)
+            string statusId = parameters.IdentificadorStatusOperacao;
+
+            if (string.IsNullOrWhiteSpace(statusId))
             {
-                return MensagemViewHelper.SetBadRequest(
-                    $"O Status já está definido como: {Grv.StatusOperacao.Descricao}");
+                return MensagemViewHelper.SetBadRequest("Informe o Identificador do Status de Operação");
             }
+
+            if (UsuarioId <= 0)
+            {
+                return MensagemViewHelper.SetBadRequest(MensagemPadraoEnum.IdentificadorUsuarioInvalido);
+            }
+
+            if (!new UsuarioService(_context).IsUserActive(UsuarioId))
+            {
+                return MensagemViewHelper.SetUnauthorized();
+            }
+
+            bool temIds = parameters.IdentificadoresProcesso != null && parameters.IdentificadoresProcesso.Count > 0;
+            bool temNumeros = parameters.NumerosProcesso != null && parameters.NumerosProcesso.Count > 0;
+
+            if (!temIds && !temNumeros)
+            {
+                return MensagemViewHelper.SetBadRequest("Informe ao menos um Identificador de Processo ou Número de Processo");
+            }
+
+            if (temIds && temNumeros)
+            {
+                return MensagemViewHelper.SetBadRequest("Informe apenas Identificadores de Processo ou Números de Processo, não ambos");
+            }
+
+            if (temNumeros && (!parameters.IdentificadorCliente.HasValue || parameters.IdentificadorCliente.Value <= 0))
+            {
+                return MensagemViewHelper.SetBadRequest(MensagemPadraoEnum.IdentificadorClienteInvalido);
+            }
+
+            List<string> atualizados = new();
+            List<string> problemas = new();
+
+            if (temIds)
+            {
+                List<int> idsUnicos = parameters.IdentificadoresProcesso.Distinct().ToList();
+
+                foreach (int grvId in idsUnicos)
+                {
+                    MensagemDTO validacao = ValidateInputGrv(grvId, UsuarioId);
+
+                    if (validacao.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
+                    {
+                        AdicionarMensagensValidacao($"Processo {grvId}", validacao, problemas);
+                        continue;
+                    }
+
+                    GrvModel grv = await _context.Grv.AsTracking()
+                        .Include(x => x.StatusOperacao)
+                        .FirstOrDefaultAsync(x => x.GrvId == grvId, cancellationToken: ct);
+
+                    if (grv == null)
+                    {
+                        problemas.Add($"Processo {grvId}: Processo não encontrado");
+                        continue;
+                    }
+
+                    if (await TryAtualizarStatusGrvAsync(grv, $"Processo {grvId}", statusId, UsuarioId, problemas, ct))
+                    {
+                        atualizados.Add(grvId.ToString());
+                    }
+                }
+            }
+            else
+            {
+                int clienteId = parameters.IdentificadorCliente.Value;
+                List<string> numerosUnicos = parameters.NumerosProcesso
+                    .Select(n => n != null ? n.Trim() : null)
+                    .Distinct()
+                    .ToList();
+
+                foreach (string numeroProcesso in numerosUnicos)
+                {
+                    if (string.IsNullOrWhiteSpace(numeroProcesso))
+                    {
+                        problemas.Add($"Processo (vazio): {MensagemPadraoEnum.NumeroProcessoInvalido}");
+                        continue;
+                    }
+
+                    List<GrvModel> grvs = await _context.Grv.AsTracking()
+                        .Include(x => x.StatusOperacao)
+                        .Where(x => x.ClienteId == clienteId && x.NumeroFormularioGrv == numeroProcesso)
+                        .ToListAsync(ct);
+
+                    if (grvs.Count == 0)
+                    {
+                        problemas.Add($"Processo {numeroProcesso}: Processo não encontrado para o cliente {clienteId}");
+                        continue;
+                    }
+
+                    if (grvs.Count > 1)
+                    {
+                        problemas.Add($"Processo {numeroProcesso}: Mais de um processo encontrado para o cliente {clienteId}");
+                        continue;
+                    }
+
+                    GrvModel grv = grvs[0];
+                    MensagemDTO validacao = ValidateInputGrv(grv.GrvId, UsuarioId);
+
+                    if (validacao.HtmlStatusCode != HtmlStatusCodeEnum.Ok)
+                    {
+                        AdicionarMensagensValidacao($"Processo {numeroProcesso}", validacao, problemas);
+                        continue;
+                    }
+
+                    if (await TryAtualizarStatusGrvAsync(grv, $"Processo {numeroProcesso}", statusId, UsuarioId, problemas, ct))
+                    {
+                        atualizados.Add(numeroProcesso);
+                    }
+                }
+            }
+
+            if (atualizados.Count == 0)
+            {
+                return MensagemViewHelper.SetBadRequest(problemas);
+            }
+
+            if (problemas.Count == 0)
+            {
+                string mensagemSucesso = atualizados.Count == 1
+                    ? $"Processo {atualizados[0]} atualizado com sucesso"
+                    : $"{atualizados.Count} processos atualizados com sucesso";
+                return MensagemViewHelper.SetUpdateSuccess(atualizados.Count, mensagemSucesso);
+            }
+
+            MensagemDTO resultView = new()
+            {
+                HtmlStatusCode = HtmlStatusCodeEnum.Ok,
+                QuantidadeRegistros = atualizados.Count,
+                AvisosInformativos = new List<string>
+                {
+                    $"{atualizados.Count} processo(s) atualizado(s) com sucesso: {string.Join(", ", atualizados)}"
+                },
+                AvisosImpeditivos = problemas
+            };
+
+            return resultView;
+        }
+
+        private static void AdicionarMensagensValidacao(string rotuloProcesso, MensagemDTO validacao, List<string> problemas)
+        {
+            List<string> mensagensErro = new();
+            mensagensErro.AddRange(validacao.AvisosImpeditivos);
+            mensagensErro.AddRange(validacao.Erros);
+            mensagensErro.AddRange(validacao.Alertas);
+
+            if (mensagensErro.Count == 0)
+            {
+                problemas.Add($"{rotuloProcesso}: Não foi possível validar o processo (HTTP {(int)validacao.HtmlStatusCode})");
+                return;
+            }
+
+            foreach (string mensagem in mensagensErro)
+            {
+                problemas.Add($"{rotuloProcesso}: {mensagem}");
+            }
+        }
+
+        private async Task<bool> TryAtualizarStatusGrvAsync(GrvModel grv, string rotuloProcesso, string statusId,
+            int usuarioId, List<string> problemas, CancellationToken ct)
+        {
+            if (grv.StatusOperacaoId == statusId)
+            {
+                string descricaoStatus = grv.StatusOperacao != null
+                    ? grv.StatusOperacao.Descricao
+                    : statusId;
+                problemas.Add($"{rotuloProcesso}: O Status já está definido como: {descricaoStatus}");
+                return false;
+            }
+
             try
             {
-                Grv.StatusOperacaoId = statusId;
-                Grv.UsuarioAlteracaoId = UsuarioId;
-                Grv.DataAlteracao = DateTime.Now;
+                grv.StatusOperacaoId = statusId;
+                grv.UsuarioAlteracaoId = usuarioId;
+                grv.DataAlteracao = DateTime.Now;
                 await _context.SaveChangesAsync(ct);
+                return true;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                ResultView = MensagemViewHelper.SetBadRequest(MensagemPadraoEnum.ErroInternoPadrao);
-                return ResultView;
+                _context.Entry(grv).State = EntityState.Unchanged;
+                problemas.Add($"{rotuloProcesso}: {MensagemPadraoEnum.ErroInternoPadrao}");
+                return false;
             }
-
-            return MensagemViewHelper.SetCreateSuccess();
         }
 
         public async Task<MensagemDTO> CreateAssinaturaAgenteAsync(int GrvId, int UsuarioId, byte[] Imagem,

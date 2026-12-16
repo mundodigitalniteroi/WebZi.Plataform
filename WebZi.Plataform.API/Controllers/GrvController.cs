@@ -14,6 +14,7 @@ using WebZi.Plataform.Domain.DTO.GRV.Cadastro;
 using WebZi.Plataform.Domain.DTO.GRV.Pesquisa;
 using WebZi.Plataform.Domain.DTO.Sistema;
 using WebZi.Plataform.Domain.Services.GRV;
+using WebZi.Plataform.Domain.ViewModel.GRV.Atualizar;
 using WebZi.Plataform.Domain.ViewModel.GRV.Cadastro;
 using WebZi.Plataform.Domain.ViewModel.GRV.Pesquisa;
 using WebZi.Plataform.Domain.ViewModel.GRV.Situacao;
@@ -647,7 +648,8 @@ namespace WebZi.Plataform.API.Controllers
         }
 
         [HttpPatch("AtualizarStatusProcesso")]
-        public async Task<ActionResult<MensagemDTO>> AtualizarStatusProcesso(int IdentificadorProcesso, string IdentificadorStatusOperacao)
+        public async Task<ActionResult<MensagemDTO>> AtualizarStatusProcesso(
+            [FromBody] GrvAtualizarStatusParameters parameters, CancellationToken ct)
         {
             if (!ModelState.IsValid)
             {
@@ -656,13 +658,12 @@ namespace WebZi.Plataform.API.Controllers
 
             MensagemDTO ResultView;
 
-
-            var userId = User.GetUserId().Value;
+            int userId = User.GetUserId().Value;
             try
             {
                 ResultView = await _provider
                     .GetService<GrvService>()
-                    .UpdateStatusProcessoAsync(IdentificadorProcesso, IdentificadorStatusOperacao, userId);
+                    .UpdateStatusProcessoAsync(parameters, userId, ct);
 
                 return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
             }
