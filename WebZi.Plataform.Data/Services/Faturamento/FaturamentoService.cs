@@ -2275,34 +2275,29 @@ public class FaturamentoService
     {
         #region Consulta
 
+        IQueryable<GrvModel> grvQuery = _context.Grv
+            .Include(x => x.FaturamentoProduto)
+            .Include(x => x.TipoVeiculo)
+            .Include(x => x.Cor)
+            .Include(x => x.MarcaModelo)
+            .Include(x => x.Atendimento)
+            .Include(x => x.StatusOperacao)
+            .Include(x => x.Cliente)
+            .AsNoTracking()
+            .Where(x => _context.UsuarioCliente.Any(uc =>
+                uc.UsuarioId == model.IdentificadorUsuario && uc.ClienteId == x.ClienteId))
+            .OrderByDescending(x => x.DataHoraRemocao);
+
         GrvModel Grv;
 
         if (model.IdentificadorProcesso > 0)
         {
-            Grv = await _context.Grv
-                .Include(x => x.FaturamentoProduto)
-                .Include(x => x.TipoVeiculo)
-                .Include(x => x.Cor)
-                .Include(x => x.MarcaModelo)
-                .Include(x => x.Atendimento)
-                .Include(x => x.StatusOperacao)
-                .Include(x => x.Cliente)
-                .AsNoTracking()
-                .OrderByDescending(x => x.DataHoraRemocao)
+            Grv = await grvQuery
                 .FirstOrDefaultAsync(x => x.GrvId == model.IdentificadorProcesso, cancellationToken: ct);
         }
         else
         {
-            Grv = await _context.Grv
-                .Include(x => x.FaturamentoProduto)
-                .Include(x => x.TipoVeiculo)
-                .Include(x => x.Cor)
-                .Include(x => x.MarcaModelo)
-                .Include(x => x.Atendimento)
-                .Include(x => x.StatusOperacao)
-                .Include(x => x.Cliente)
-                .AsNoTracking()
-                .OrderByDescending(x => x.DataHoraRemocao)
+            Grv = await grvQuery
                 .FirstOrDefaultAsync(x =>
                     !model.Placa.IsNullOrWhiteSpace()
                         ? x.Placa == model.Placa

@@ -1523,7 +1523,14 @@ namespace WebZi.Plataform.Domain.Services.GRV
                     break;
 
                 case "V":
-                    codigoTabelaOrigem = BucketNomeTabelaOrigemEnum.FotoVeiculoGGV;
+                    bool encontrouEmGgv = await _context.BucketArquivo
+                        .AsNoTracking()
+                        .AnyAsync(x => ListagemTabelaOrigemId.Contains(x.RepositorioArquivoId)
+                                       && x.BucketNomeTabelaOrigem.Codigo == BucketNomeTabelaOrigemEnum.FotoVeiculoGGV, ct);
+
+                    codigoTabelaOrigem = encontrouEmGgv
+                        ? BucketNomeTabelaOrigemEnum.FotoVeiculoGGV
+                        : BucketNomeTabelaOrigemEnum.FotoVeiculoGRV;
                     statusPermitidos = new[] { "E", "B", "D", "G", "L", "R", "T", "U", "V" };
                     break;
 

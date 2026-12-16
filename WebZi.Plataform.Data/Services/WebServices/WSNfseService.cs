@@ -289,19 +289,14 @@ namespace WebZi.Plataform.Data.Services.WebServices
                 throw new ArgumentException($"Falha ao achar a configuração de dev");
             }
 
-            WebServiceUrlModel WebServiceUrl = await _context.WebServiceUrl
-                .AsNoTracking()
-                .FirstOrDefaultAsync(x => x.Name == "Wsnfse", cancellationToken: ct);
-            //var localhost = "http://localhost:8655/WSnfse.asmx";
+            string webServiceUrl = await GetWebServiceUrlAsync(config, ct);
             List<string>? avisos = new List<string>();
             List<string>? erros = new List<string>();
 
             List<string> result;
             try
             {
-                // var response = await ClientConfig("http://localhost:8655/WSnfse.asmx")
-                //     .GerarNovaNotaFiscalAsync(grvId, identificadorNota, usuarioId, config.IsDev);
-                var response = await ClientConfig(WebServiceUrl.Url)
+                var response = await ClientConfig(webServiceUrl)
                     .GerarNovaNotaFiscalAsync(grvId, identificadorNota, usuarioId, config.IsDev);
 
                 result = response?.Body?.GerarNovaNotaFiscalResult;
@@ -363,19 +358,14 @@ namespace WebZi.Plataform.Data.Services.WebServices
                 throw new ArgumentException($"Falha ao achar a configuração de dev");
             }
 
-            WebServiceUrlModel WebServiceUrl = await _context.WebServiceUrl
-                .AsNoTracking()
-                .FirstOrDefaultAsync(x => x.Name == "Wsnfse", cancellationToken: ct);
-            // var localhost = "http://localhost:8655/WSnfse.asmx";
+            string webServiceUrl = await GetWebServiceUrlAsync(config, ct);
             List<string>? avisos = new List<string>();
             List<string>? erros = new List<string>();
 
             List<string> result;
             try
             {
-                 //var response = await ClientConfig("http://localhost:8655/WSnfse.asmx")
-                 //    .GerarNotaFiscalAsync(grvId, usuarioId, config.IsDev);
-                var response = await ClientConfig(WebServiceUrl.Url)
+                var response = await ClientConfig(webServiceUrl)
                     .GerarNotaFiscalAsync(grvId, usuarioId, config.IsDev);
 
                 result = response?.Body?.GerarNotaFiscalResult;
@@ -630,6 +620,30 @@ namespace WebZi.Plataform.Data.Services.WebServices
             return ResultView;
         }
 
+
+        private async Task<string> GetWebServiceUrlAsync(WSNfseOptions config, CancellationToken ct)
+        {
+            if (config.IsDev)
+            {
+                if (string.IsNullOrWhiteSpace(config.DevUrl))
+                {
+                    throw new InvalidOperationException("WSNFSE:DevUrl não configurada para o ambiente de desenvolvimento.");
+                }
+
+                return config.DevUrl;
+            }
+
+            WebServiceUrlModel webServiceUrl = await _context.WebServiceUrl
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Name == "Wsnfse", cancellationToken: ct);
+
+            if (webServiceUrl == null || string.IsNullOrWhiteSpace(webServiceUrl.Url))
+            {
+                throw new InvalidOperationException("URL do WebService 'Wsnfse' não encontrada no banco de dados.");
+            }
+
+            return webServiceUrl.Url;
+        }
 
         private WSnfseSoapClient ClientConfig(string WebServiceUrl)
         {
