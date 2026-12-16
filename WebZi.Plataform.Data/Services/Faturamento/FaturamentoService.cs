@@ -2474,6 +2474,8 @@ public class FaturamentoService
             return ResultView;
         }
 
+        await PreencherAnosVeiculoDetranHubAsync(ResultView.Veiculo, ct);
+
         #endregion Validações Adicionais
 
         #region Aplicação das Configurações
@@ -2949,11 +2951,62 @@ public class FaturamentoService
         }
     }
 
-    private Task<DetranRioVeiculoDTO> ObterVeiculoDTOAsync(VeiculoConsultaInfo veiculoInfo)
+    private async Task PreencherAnosVeiculoDetranHubAsync(DetranRioVeiculoDTO veiculo, CancellationToken ct)
+    {
+        if (veiculo == null)
+        {
+            return;
+        }
+
+        bool temPlacaValida = !string.IsNullOrWhiteSpace(veiculo.Placa) && veiculo.Placa.IsPlaca();
+        bool temChassiValido = !string.IsNullOrWhiteSpace(veiculo.Chassi) && veiculo.Chassi.IsChassi();
+
+        if (!temPlacaValida && !temChassiValido)
+        {
+            return;
+        }
+
+        try
+        {
+            var detranHubService = _provider?.GetService<DetranHubService>();
+
+            if (detranHubService == null)
+            {
+                return;
+            }
+
+            string placa = temPlacaValida ? veiculo.Placa : null;
+            string chassi = placa == null && temChassiValido ? veiculo.Chassi : null;
+
+            var detranHubResult = await detranHubService.SearchToPlateOrChassi(placa, chassi, ct);
+            var veiculoHub = detranHubResult?.Veiculo;
+
+            if (veiculoHub == null)
+            {
+                return;
+            }
+
+            if (veiculoHub.AnoFabricacao.HasValue)
+            {
+                veiculo.AnoFabricacao = (short)veiculoHub.AnoFabricacao.Value;
+            }
+
+            if (veiculoHub.AnoModelo.HasValue)
+            {
+                veiculo.AnoModelo = (short)veiculoHub.AnoModelo.Value;
+            }
+        }
+        catch
+        {
+            // Falha no DetranHub não impede continuidade
+        }
+    }
+
+    private async Task<DetranRioVeiculoDTO> ObterVeiculoDTOAsync(VeiculoConsultaInfo veiculoInfo, CancellationToken ct)
     {
         if (veiculoInfo == null)
         {
-            return Task.FromResult<DetranRioVeiculoDTO>(null);
+            return null;
         }
 
         var veiculoDTO = new DetranRioVeiculoDTO
@@ -2968,7 +3021,9 @@ public class FaturamentoService
             Mensagem = MensagemViewHelper.SetOk()
         };
 
-        return Task.FromResult(veiculoDTO);
+        await PreencherAnosVeiculoDetranHubAsync(veiculoDTO, ct);
+
+        return veiculoDTO;
     }
 
     private async Task<GrvConsultaDados> ObterGrvConsultaDadosAsync(int grvId, CancellationToken ct)
@@ -3403,7 +3458,7 @@ public class FaturamentoService
 
         ResultView.IdentificadorAtendimento = atendimentoDTO?.IdentificadorAtendimento;
         ResultView.Atendimento = atendimentoDTO;
-        ResultView.Veiculo = await ObterVeiculoDTOAsync(grvData.Veiculo);
+        ResultView.Veiculo = await ObterVeiculoDTOAsync(grvData.Veiculo, ct);
         ResultView.Mensagem = MensagemViewHelper.SetOk();
 
         return ResultView;
@@ -3882,7 +3937,7 @@ public class FaturamentoService
         ResultView.DescricaoObjeto = grvData?.DescricaoObjeto;
         ResultView.TipoMeioCobrancaId = faturamentoBase.TipoMeioCobrancaId;
         ResultView.Atendimento = atendimentoDTO;
-        ResultView.Veiculo = grvData != null ? await ObterVeiculoDTOAsync(grvData.Veiculo) : null;
+        ResultView.Veiculo = grvData != null ? await ObterVeiculoDTOAsync(grvData.Veiculo, ct) : null;
         ResultView.Mensagem = MensagemViewHelper.SetOk();
 
         return ResultView;
