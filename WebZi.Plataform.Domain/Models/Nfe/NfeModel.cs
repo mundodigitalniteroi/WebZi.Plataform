@@ -36,6 +36,7 @@ namespace WebZi.Plataform.Domain.Models.Nfe
         /// I: Inválido;
         /// N: CaNcelado;
         /// M: Cadastro Manual.
+        /// Z: Temporario (Status temporario para registro da NFe)
         /// </summary>
         public string Status { get; set; } = "C";
 
@@ -78,7 +79,7 @@ namespace WebZi.Plataform.Domain.Models.Nfe
         //public virtual ICollection<TbDepNfeNotaFiscal> TbDepNfeNotaFiscals { get; set; } = new List<TbDepNfeNotaFiscal>();
 
         //public virtual ICollection<TbDepNfeRetornoSolicitacao> TbDepNfeRetornoSolicitacaos { get; set; } = new List<TbDepNfeRetornoSolicitacao>();
-
+        public NfeStatusOperacaoModel StatusModel { get; set; }
         public virtual UsuarioModel UsuarioCadastro { get; set; }
     }
 }

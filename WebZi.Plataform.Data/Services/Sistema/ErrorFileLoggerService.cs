@@ -15,13 +15,33 @@ public class ErrorFileLoggerService
         _options = options.Value;
     }
 
-    public async Task LogExceptionAsync(string origem, string? numeroProcesso, Exception exception)
+    public Task LogExceptionAsync(string origem, string? numeroProcesso, Exception exception)
+        => LogExceptionAsync(origem, numeroProcesso, exception, null);
+
+    public async Task LogExceptionAsync(string origem, string? numeroProcesso, Exception exception, string? detalhes)
     {
         if (exception == null)
         {
             return;
         }
 
+        string local = ExtractErrorLocation(exception);
+        string motivo = FormatExceptionMessage(exception);
+        await WriteLogAsync(origem, numeroProcesso, detalhes, local, motivo);
+    }
+
+    public async Task LogErrorAsync(string origem, string? numeroProcesso, string mensagemErro, string? detalhes = null)
+    {
+        if (string.IsNullOrWhiteSpace(mensagemErro))
+        {
+            return;
+        }
+
+        await WriteLogAsync(origem, numeroProcesso, detalhes, null, SanitizeSingleLine(mensagemErro));
+    }
+
+    private async Task WriteLogAsync(string origem, string? numeroProcesso, string? detalhes, string? local, string motivo)
+    {
         try
         {
             string logDirectory = Path.Combine(AppContext.BaseDirectory, "Logs");
@@ -38,9 +58,15 @@ public class ErrorFileLoggerService
                 ? $" | Processo: {numeroProcesso.Trim()}"
                 : string.Empty;
 
-            string local = ExtractErrorLocation(exception);
-            string motivo = FormatExceptionMessage(exception);
-            string logLine = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]{processoSegment} | Origem: {origem} | Local: {local} | Erro: {motivo}{Environment.NewLine}";
+            string detalhesSegment = !string.IsNullOrWhiteSpace(detalhes)
+                ? $" | Detalhes: {SanitizeSingleLine(detalhes)}"
+                : string.Empty;
+
+            string localSegment = !string.IsNullOrWhiteSpace(local)
+                ? $" | Local: {local}"
+                : string.Empty;
+
+            string logLine = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]{processoSegment}{detalhesSegment} | Origem: {origem}{localSegment} | Erro: {motivo}{Environment.NewLine}";
 
             await _semaphore.WaitAsync();
             try

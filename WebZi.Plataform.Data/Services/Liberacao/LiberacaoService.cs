@@ -38,6 +38,7 @@ using WebZi.Plataform.Domain.DTO.Veiculo;
 using WebZi.Plataform.Domain.DTO.WebServices.DetranRio;
 using WebZi.Plataform.Domain.Enums;
 using WebZi.Plataform.Domain.Models.Atendimento;
+using WebZi.Plataform.Domain.Models.Banco;
 using WebZi.Plataform.Domain.Models.Cliente;
 using WebZi.Plataform.Domain.Models.Condutor;
 using WebZi.Plataform.Domain.Models.Faturamento;
@@ -66,7 +67,7 @@ namespace WebZi.Plataform.Data.Services.Liberacao
         private readonly IServiceProvider _provider;
         private readonly IOptions<WSNfseOptions> _options;
         private readonly IOptions<DetranHubOptions> _detranHubOptions;
-        private const int ClienteTransalvadorId = 48;
+        private const byte ClienteTransalvadorId = 48;
 
         public LiberacaoService(AppDbContext context)
         {
@@ -840,99 +841,6 @@ namespace WebZi.Plataform.Data.Services.Liberacao
             return ResultView;
         }
 
-        public MensagemDTO ValidarUsuario(LiberacaoEspecialValidarParameters parameters)
-        {
-            #region Parameters
-
-            StringBuilder Perm = new();
-            StringBuilder Usuario = new();
-            parameters.Login = parameters.Login.ToUpper().Trim();
-            parameters.Password = parameters.Password.ToUpper().Trim();
-            const int IdPerfilAcesso = 24;
-            const int IdSubModulo = 5;
-
-            #endregion
-
-            #region Consulta
-
-            Usuario.AppendLine("SELECT id_usuario AS Value");
-            Usuario.AppendLine("  FROM dbo.tb_dep_usuarios");
-            Usuario.AppendLine(" WHERE 1 = 1");
-            Usuario.Append("   AND login = @login");
-            Usuario.Append("   AND senha1 = HASHBYTES('MD5', @senha)");
-
-            SqlParameter[] sqlParameterUser = new SqlParameter[]
-            {
-                new SqlParameter("@login", SqlDbType.VarChar)
-                {
-                    Value = parameters.Login
-                },
-
-                new SqlParameter("@senha", SqlDbType.VarChar)
-                {
-                    Value = parameters.Password
-                }
-            };
-            int IdUsuario = _context.Database.SqlQueryRaw<int>(Usuario.ToString(), sqlParameterUser)
-                .FirstOrDefault();
-
-
-            Perm.AppendLine("SELECT CAST(");
-            Perm.AppendLine("IIF(");
-            Perm.AppendLine("EXISTS(");
-            Perm.AppendLine("SELECT 1");
-            Perm.AppendLine("FROM dbo.tb_dep_usuarios u");
-            Perm.AppendLine("JOIN dbo.tb_dep_sistema_perfil_acesso_usuarios spu");
-            Perm.AppendLine("ON spu.id_usuario = u.id_usuario");
-            Perm.AppendLine("JOIN dbo.tb_dep_sistema_perfil_acesso tdspa");
-            Perm.AppendLine("ON tdspa.id_perfil_acesso = spu.id_perfil_acesso");
-            Perm.AppendLine("JOIN dbo.tb_dep_sistema_perfil_acesso_sub_modulos tdspasm");
-            Perm.AppendLine("ON tdspasm.id_perfil_acesso = tdspa.id_perfil_acesso");
-            Perm.AppendLine("JOIN dbo.tb_dep_sistema_sub_modulos tdssm");
-            Perm.AppendLine("ON tdssm.id_sub_modulo = tdspasm.id_sub_modulo");
-            Perm.AppendLine("WHERE u.id_usuario = @IdUsuario");
-            Perm.Append("    AND tdspa.id_perfil_acesso = @IdPerfilAcesso");
-            Perm.Append("    AND tdssm.id_sub_modulo = @IdSubModulo");
-            Perm.AppendLine("),");
-            Perm.AppendLine("1, 0");
-            Perm.AppendLine(") AS bit");
-            Perm.AppendLine(") AS Value");
-
-            SqlParameter[] sqlParameter = new SqlParameter[]
-            {
-                new SqlParameter("@IdUsuario", SqlDbType.Int)
-                {
-                    Value = IdUsuario
-                },
-                new SqlParameter("@IdPerfilAcesso", SqlDbType.Int)
-                {
-                    Value = IdPerfilAcesso
-                },
-                new SqlParameter("@IdSubModulo", SqlDbType.Int)
-                {
-                    Value = IdSubModulo
-                }
-            };
-
-            bool Exists = _context.Database
-                .SqlQueryRaw<bool>(Perm.ToString(), sqlParameter)
-                .FirstOrDefault();
-
-            #endregion Consulta
-
-            #region Validação
-
-            if (IdUsuario == 0)
-                return MensagemViewHelper.SetNotFound("Usuario não Encontrado");
-            if (!Exists)
-                return MensagemViewHelper.SetBadRequest("Usuario não possui permissão");
-
-            #endregion Validação
-
-
-            return MensagemViewHelper.SetOk();
-        }
-
         public async Task<ValidacaoGuiaAutorizacaoRetiradaVeiculoDTO> ValidarGuiaAutorizacaoRetiradaVeiculoAsync(
             string input, int UsuarioId)
         {
@@ -1472,6 +1380,7 @@ namespace WebZi.Plataform.Data.Services.Liberacao
                             GrvId = x.Grv.GrvId,
                             ClienteId = x.Grv.ClienteId,
                             DepositoId = x.Grv.DepositoId,
+                            NumeroFormularioGrv = x.Grv.NumeroFormularioGrv,
                             StatusOperacaoId = x.Grv.StatusOperacaoId,
                             IdEntradaTransalvador = x.Grv.IdEntradaTransalvador,
                             StatusOperacao = new StatusOperacaoModel
@@ -1481,6 +1390,8 @@ namespace WebZi.Plataform.Data.Services.Liberacao
                             },
                             Cliente = new ClienteModel
                             {
+                                ClienteId = x.Grv.Cliente.ClienteId,
+                                Nome = x.Grv.Cliente.Nome,
                                 FlagUsaAlvaraDeLiberacao = x.Grv.Cliente.FlagUsaAlvaraDeLiberacao
                             }
                         },
@@ -1491,6 +1402,14 @@ namespace WebZi.Plataform.Data.Services.Liberacao
                             {
                                 FaturamentoId = f.FaturamentoId,
                                 Status = f.Status,
+                                TipoMeioCobrancaId = f.TipoMeioCobrancaId,
+                                TipoMeioCobranca = f.TipoMeioCobranca != null
+                                    ? new TipoMeioCobrancaModel
+                                    {
+                                        TipoMeioCobrancaId = f.TipoMeioCobranca.TipoMeioCobrancaId,
+                                        Descricao = f.TipoMeioCobranca.Descricao
+                                    }
+                                    : null,
                                 DataCadastro = f.DataCadastro,
                                 DataPrazoRetiradaVeiculo = f.DataPrazoRetiradaVeiculo,
                                 ValorFaturado = f.ValorFaturado,
@@ -1640,7 +1559,8 @@ namespace WebZi.Plataform.Data.Services.Liberacao
                     await ProcessarTipoLiberacaoEntregaAsync(Parameters, Liberacao.DataCadastro, ct);
 
                     if (atendimento.Faturamentos != null && atendimento.Faturamentos.Any(x => x.ValorPagamento > 0))
-                        await ProcessarEmissaoNfseAsync(Grv, Parameters.IdentificadorUsuario, permitirEmissao, ct);
+                        await ProcessarEmissaoNfseAsync(Grv, TipoLiberacao, UltimoFaturamento,
+                            Parameters.IdentificadorUsuario, permitirEmissao, ct);
 
                     await AtualizarStatusGrvEntregaAsync(Parameters, Grv, Liberacao.LiberacaoId, ct);
 
@@ -1825,8 +1745,8 @@ namespace WebZi.Plataform.Data.Services.Liberacao
                 .CreateLiberacaoEspecialAsync(parameters.LiberacaoEspecial, dataCadastroLiberacao, ct);
         }
 
-        private async Task ProcessarEmissaoNfseAsync(GrvModel grv, int usuarioId, bool permitirEmissao,
-            CancellationToken ct)
+        private async Task ProcessarEmissaoNfseAsync(GrvModel grv, TipoLiberacaoModel tipoLiberacao,
+            FaturamentoModel ultimoFaturamento, int usuarioId, bool permitirEmissao, CancellationToken ct)
         {
             if (_options.Value.Enable && permitirEmissao)
             {
@@ -1838,9 +1758,51 @@ namespace WebZi.Plataform.Data.Services.Liberacao
                         .AnyAsync(x => x.GrvId == grv.GrvId && x.Status != "N", cancellationToken: ct);
                     if (jaTemNotaEmitida)
                         return;
-                    await _provider
-                        .GetService<WSNfseService>()
-                        .CreateNfseAsync(grv.GrvId, usuarioId, ct);
+
+                    string numeroProcesso = !string.IsNullOrWhiteSpace(grv.NumeroFormularioGrv)
+                        ? grv.NumeroFormularioGrv
+                        : grv.GrvId.ToString();
+
+                    string detalhes =
+                        $"Cliente: {grv.ClienteId} - {grv.Cliente?.Nome ?? "N/A"} | " +
+                        $"Tipo Liberação: {tipoLiberacao?.TipoLiberacaoId.ToString() ?? "N/A"} - {tipoLiberacao?.Descricao ?? "N/A"} | " +
+                        $"Forma Pagamento: {ultimoFaturamento?.TipoMeioCobrancaId.ToString() ?? "N/A"} - {ultimoFaturamento?.TipoMeioCobranca?.Descricao ?? "N/A"}";
+
+                    ErrorFileLoggerService errorLogger = _provider?.GetService<ErrorFileLoggerService>();
+
+                    try
+                    {
+                        MensagemDTO retornoNfse = await _provider
+                            .GetService<WSNfseService>()
+                            .CreateNfseAsync(grv.GrvId, usuarioId, ct, logarErro: false);
+
+                        if (errorLogger != null && retornoNfse != null &&
+                            (retornoNfse.Erros.Count > 0 || retornoNfse.AvisosImpeditivos.Count > 0))
+                        {
+                            string mensagemErro = retornoNfse.Erros.Count > 0
+                                ? string.Join(" | ", retornoNfse.Erros)
+                                : string.Join(" | ", retornoNfse.AvisosImpeditivos);
+
+                            await errorLogger.LogErrorAsync(
+                                $"{nameof(LiberacaoService)}.{nameof(EntregaAsync)} -> {nameof(ProcessarEmissaoNfseAsync)}",
+                                numeroProcesso,
+                                mensagemErro,
+                                detalhes);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        if (errorLogger != null)
+                        {
+                            await errorLogger.LogExceptionAsync(
+                                $"{nameof(LiberacaoService)}.{nameof(EntregaAsync)} -> {nameof(ProcessarEmissaoNfseAsync)}",
+                                numeroProcesso,
+                                ex,
+                                detalhes);
+                        }
+
+                        throw;
+                    }
                 }
             }
         }

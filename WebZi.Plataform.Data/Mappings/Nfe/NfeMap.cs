@@ -96,6 +96,11 @@ namespace WebZi.Plataform.Data.Mappings.Nfe
             //    .OnDelete(DeleteBehavior.NoAction)
             //    .HasConstraintName("FK_tb_dep_nfe4");
 
+            builder.HasOne(x => x.StatusModel)
+                .WithMany()
+                .HasForeignKey(x => x.Status)
+                .OnDelete(DeleteBehavior.NoAction);
+
             builder.HasOne(d => d.UsuarioCadastro)
                 .WithMany()
                 .HasForeignKey(d => d.UsuarioCadastroId)

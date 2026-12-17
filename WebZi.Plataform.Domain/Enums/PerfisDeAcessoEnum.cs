@@ -2,6 +2,7 @@ namespace WebZi.Plataform.Domain.Enums;
 
 public enum PerfisDeAcessoEnum
 {
+    LiberacaoEspecial = 24,
     MonitorarGrvMobileProdEHomolog = 63,
     GrvEditHomolog = 79,
     AtendimentoEditHomolog = 80,

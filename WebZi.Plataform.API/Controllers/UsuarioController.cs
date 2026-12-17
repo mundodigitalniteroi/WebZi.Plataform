@@ -548,5 +548,32 @@ namespace WebZi.Plataform.API.Controllers
                 return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
             }
         }
+
+        [HttpPost("VerificarPermissoes")]
+        public async Task<ActionResult<UsuarioPermissoesDTO>> VerificarPermissoes(
+            [FromBody] VerificarPermissoesUsuarioParameters parameters, CancellationToken ct)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            UsuarioPermissoesDTO ResultView = new();
+
+            try
+            {
+                ResultView = await _provider
+                    .GetService<UsuarioService>()
+                    .VerificarPermissoesAsync(parameters, ct);
+
+                return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
+            }
+            catch (Exception ex)
+            {
+                ResultView.Mensagem = MensagemViewHelper.SetInternalServerError(ex);
+
+                return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
+            }
+        }
     }
 }

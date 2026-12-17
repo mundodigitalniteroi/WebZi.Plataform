@@ -106,7 +106,7 @@ namespace WebZi.Plataform.CrossCutting.Strings
                 return input;
             }
 
-            string normalized = input.Normalize();
+            string normalized = input.Normalize(NormalizationForm.FormD);
             string cleaned = _regexSpecialCharacters.Replace(normalized, string.Empty);
             return _regexMultipleSpaces.Replace(cleaned, " ").Trim();
         }

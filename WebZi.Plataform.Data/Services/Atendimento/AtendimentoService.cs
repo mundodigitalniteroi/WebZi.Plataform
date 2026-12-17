@@ -1935,10 +1935,12 @@ namespace WebZi.Plataform.Data.Services.Atendimento
                     {
                         x.Grv.GrvId,
                         x.Grv.ClienteId,
+                        ClienteNome = x.Grv.Cliente != null ? x.Grv.Cliente.Nome : null,
                         x.Grv.DepositoId,
                         x.Grv.StatusOperacaoId,
                         x.Grv.NumeroFormularioGrv,
                         x.Grv.FaturamentoProdutoId,
+                        FaturamentoProdutoDescricao = x.Grv.FaturamentoProduto != null ? x.Grv.FaturamentoProduto.Descricao : null,
                         x.Grv.TipoVeiculoId
                     },
                     Faturamentos = x.ListagemFaturamento
@@ -1949,6 +1951,7 @@ namespace WebZi.Plataform.Data.Services.Atendimento
                             f.FaturamentoId,
                             f.Status,
                             f.TipoMeioCobrancaId,
+                            TipoMeioCobrancaDescricao = f.TipoMeioCobranca != null ? f.TipoMeioCobranca.Descricao : null,
                             f.DataCadastro,
                             f.ValorPagamento
                         })
@@ -2059,8 +2062,18 @@ namespace WebZi.Plataform.Data.Services.Atendimento
                 }
 
                 if (atendimento.Faturamentos != null && atendimento.Faturamentos.Any(x => x.ValorPagamento > 0))
-                    await ProcessarEmissaoNfseSaidaReparoAsync(atendimento.Grv.GrvId, parameters.IdentificadorUsuario,
-                    permitirEmissao, ct);
+                    await ProcessarEmissaoNfseSaidaReparoAsync(
+                        atendimento.Grv.GrvId,
+                        atendimento.Grv.NumeroFormularioGrv,
+                        atendimento.Grv.ClienteId,
+                        atendimento.Grv.ClienteNome,
+                        atendimento.Grv.FaturamentoProdutoId,
+                        atendimento.Grv.FaturamentoProdutoDescricao,
+                        ultimoFaturamentoDados?.TipoMeioCobrancaId,
+                        ultimoFaturamentoDados?.TipoMeioCobrancaDescricao,
+                        parameters.IdentificadorUsuario,
+                        permitirEmissao,
+                        ct);
 
                 await _context.SaveChangesAsync(ct);
                 await _transaction.CommitAsync(ct);
@@ -2521,8 +2534,18 @@ namespace WebZi.Plataform.Data.Services.Atendimento
             };
         }
 
-        private async Task ProcessarEmissaoNfseSaidaReparoAsync(int grvId, int usuarioId,
-            bool permitirEmissao, CancellationToken ct)
+        private async Task ProcessarEmissaoNfseSaidaReparoAsync(
+            int grvId,
+            string? numeroFormularioGrv,
+            int clienteId,
+            string? clienteNome,
+            string? faturamentoProdutoId,
+            string? faturamentoProdutoDescricao,
+            byte? tipoMeioCobrancaId,
+            string? tipoMeioCobrancaDescricao,
+            int usuarioId,
+            bool permitirEmissao,
+            CancellationToken ct)
         {
             if (_options.Value.Enable && permitirEmissao)
             {
@@ -2534,8 +2557,49 @@ namespace WebZi.Plataform.Data.Services.Atendimento
                 if (jaPossuiNotaEmitida)
                     return;
 
-                await _provider.GetService<WSNfseService>()
-                    .CreateNfseAsync(grvId, usuarioId, ct);
+                string numeroProcesso = !string.IsNullOrWhiteSpace(numeroFormularioGrv)
+                    ? numeroFormularioGrv
+                    : grvId.ToString();
+
+                string detalhes =
+                    $"Cliente: {clienteId} - {clienteNome ?? "N/A"} | " +
+                    $"Tipo: {faturamentoProdutoId ?? "N/A"} - {faturamentoProdutoDescricao ?? "N/A"} | " +
+                    $"Forma Pagamento: {tipoMeioCobrancaId?.ToString() ?? "N/A"} - {tipoMeioCobrancaDescricao ?? "N/A"}";
+
+                ErrorFileLoggerService errorLogger = _provider?.GetService<ErrorFileLoggerService>();
+
+                try
+                {
+                    MensagemDTO retornoNfse = await _provider.GetService<WSNfseService>()
+                        .CreateNfseAsync(grvId, usuarioId, ct, logarErro: false);
+
+                    if (errorLogger != null && retornoNfse != null &&
+                        (retornoNfse.Erros.Count > 0 || retornoNfse.AvisosImpeditivos.Count > 0))
+                    {
+                        string mensagemErro = retornoNfse.Erros.Count > 0
+                            ? string.Join(" | ", retornoNfse.Erros)
+                            : string.Join(" | ", retornoNfse.AvisosImpeditivos);
+
+                        await errorLogger.LogErrorAsync(
+                            $"{nameof(AtendimentoService)}.{nameof(CreateSaidaReparoAsync)} -> {nameof(ProcessarEmissaoNfseSaidaReparoAsync)}",
+                            numeroProcesso,
+                            mensagemErro,
+                            detalhes);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (errorLogger != null)
+                    {
+                        await errorLogger.LogExceptionAsync(
+                            $"{nameof(AtendimentoService)}.{nameof(CreateSaidaReparoAsync)} -> {nameof(ProcessarEmissaoNfseSaidaReparoAsync)}",
+                            numeroProcesso,
+                            ex,
+                            detalhes);
+                    }
+
+                    throw;
+                }
             }
         }
 

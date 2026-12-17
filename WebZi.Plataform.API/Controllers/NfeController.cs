@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using WebZi.Plataform.Data.Helper;
 using WebZi.Plataform.Data.Services.Pessoa;
+using WebZi.Plataform.Data.Services.Usuario;
 using WebZi.Plataform.Data.Services.WebServices;
 using WebZi.Plataform.Domain.DTO.Pessoa;
 using WebZi.Plataform.Domain.DTO.Sistema;
@@ -47,6 +48,29 @@ public class NfeController : ControllerBase
             ResultView.Mensagem = MensagemViewHelper.SetInternalServerError(ex);
 
             return StatusCode((int)ResultView.Mensagem.HtmlStatusCode, ResultView);
+        }
+    }
+
+    [HttpDelete("{nfeId}/ExcluirNota")]
+    public async Task<ActionResult<MensagemDTO>> ExcluirNota([FromRoute] int nfeId, [FromQuery] int identificadorProcesso, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        MensagemDTO ResultView = new();
+        var userId = User.GetUserId().Value;
+        try
+        {
+            ResultView = await _provider.GetService<WSNfseService>()
+                .DeleteNotaAsync(nfeId, identificadorProcesso,userId, ct);
+
+            return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
+        }
+        catch (Exception ex)
+        {
+            ResultView = MensagemViewHelper.SetInternalServerError(ex);
+
+            return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
         }
     }
 

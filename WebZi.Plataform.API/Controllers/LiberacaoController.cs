@@ -78,30 +78,6 @@ namespace WebZi.Plataform.API.Controllers
             }
         }
 
-        [HttpPost("ValidarUsuario")]
-        public ActionResult<MensagemDTO> ValidarUsuarioLiberacaoEspecial(
-            [FromBody] LiberacaoEspecialValidarParameters parameters)
-        {
-            if (!ModelState.IsValid)
-                return BadRequest(ModelState);
-
-            MensagemDTO ResultView;
-
-            try
-            {
-                ResultView = _provider
-                    .GetService<LiberacaoService>()
-                    .ValidarUsuario(parameters);
-                return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
-            }
-            catch (Exception ex)
-            {
-                ResultView = MensagemViewHelper.SetInternalServerError(ex);
-
-                return StatusCode((int)ResultView.HtmlStatusCode, ResultView);
-            }
-        }
-
         [HttpGet("GuiaAutorizacaoRetiradaVeiculo")]
         // TODO: [Authorize]
         public async Task<ActionResult<GuiaAutorizacaoRetiradaVeiculoDTO>> GuiaAutorizacaoRetiradaVeiculo(

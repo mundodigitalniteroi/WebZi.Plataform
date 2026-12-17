@@ -18,6 +18,7 @@
         public static readonly string NaoEncontradoFaturamentoProduto = "Código do Produto inexistente";
 
         public static readonly string NaoEncontradoGrv = "Processo inexistente";
+        public static readonly string NaoEncontradoNfe = "Nota Fiscal inexistente";
 
         public static readonly string NaoEncontradoStatusOperacao = "Status da Operação inexistente";
 

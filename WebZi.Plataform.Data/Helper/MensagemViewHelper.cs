@@ -137,6 +137,28 @@ namespace WebZi.Plataform.Data.Helper
             return Mensagem;
         }
 
+        public static MensagemDTO SetForbidden(string Message = "Acesso negado")
+        {
+            return SetForbidden(new List<string>() { Message });
+        }
+
+        public static MensagemDTO SetForbidden(List<string> Messages)
+        {
+            MensagemDTO Mensagem = new()
+            {
+                HtmlStatusCode = HtmlStatusCodeEnum.Forbidden,
+
+                QuantidadeRegistros = 0
+            };
+
+            foreach (string Message in Messages)
+            {
+                Mensagem.AvisosImpeditivos.Add(Message);
+            }
+
+            return Mensagem;
+        }
+
         public static MensagemDTO SetFound(string Message = "Registro encontrado com sucesso")
         {
             return SetFound(1, Message);

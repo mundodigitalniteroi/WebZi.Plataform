@@ -1351,5 +1351,84 @@ namespace WebZi.Plataform.Data.Services.Usuario
             ResultView = MensagemViewHelper.SetUpdateSuccess();
             return ResultView;
         }
+
+        public async Task<UsuarioPermissoesDTO> VerificarPermissoesAsync(
+            VerificarPermissoesUsuarioParameters parameters, CancellationToken ct)
+        {
+            UsuarioPermissoesDTO ResultView = new();
+
+            if (parameters == null ||
+                string.IsNullOrWhiteSpace(parameters.Login) ||
+                string.IsNullOrWhiteSpace(parameters.Password))
+            {
+                ResultView.Mensagem = MensagemViewHelper.SetBadRequest("Informe o Login e a Senha do Usuário");
+                return ResultView;
+            }
+
+            string loginNormalized = parameters.Login.ToUpperTrim();
+            string passwordNormalized = parameters.Password.ToUpperTrim();
+
+            SqlParameter[] sqlParameterUser = new[]
+            {
+                new SqlParameter("@login", SqlDbType.VarChar) { Value = loginNormalized },
+                new SqlParameter("@senha", SqlDbType.VarChar) { Value = passwordNormalized }
+            };
+
+            int idUsuario = await _context.Database
+                .SqlQueryRaw<int>(
+                    """
+                    SELECT id_usuario AS Value
+                      FROM dbo.tb_dep_usuarios
+                     WHERE login = @login
+                       AND senha1 = HASHBYTES('MD5', @senha)
+                    """,
+                    sqlParameterUser)
+                .FirstOrDefaultAsync(ct);
+
+            if (idUsuario <= 0)
+            {
+                ResultView.Mensagem = MensagemViewHelper.SetUnauthorized("Usuário ou senha inválidos");
+                return ResultView;
+            }
+
+            var usuarioPermissoes = await _context.Usuario
+                .AsNoTracking()
+                .Where(u => u.UsuarioId == idUsuario)
+                .Select(u => new
+                {
+                    u.UsuarioId,
+                    u.Login,
+                    u.FlagAtivo,
+                    PermiteAplicarDesconto = u.FlagPermissaoDesconto == "S",
+                    PermiteFaturamentoRetroativo = u.FlagPermissaoDataRetroativaFaturamento == "S",
+                    PermissaoLiberacaoEspecial = _context.PerfilAcessoUsuario
+                        .Any(spu => spu.UsuarioId == u.UsuarioId
+                            && spu.PerfilAcessoId == (int)PerfisDeAcessoEnum.LiberacaoEspecial
+                            && _context.SistemaPerfilAcessoSubModulos
+                                .Any(sm => sm.IdPerfilAcesso == spu.PerfilAcessoId
+                                    && sm.IdSubModulo == (int)SubModuloEnum.Liberacao))
+                })
+                .FirstOrDefaultAsync(ct);
+
+            if (usuarioPermissoes == null)
+            {
+                ResultView.Mensagem = MensagemViewHelper.SetNotFound("Usuário não encontrado");
+                return ResultView;
+            }
+
+            if (usuarioPermissoes.FlagAtivo != "S")
+            {
+                ResultView.Mensagem = MensagemViewHelper.SetForbidden("Usuário inativo");
+                return ResultView;
+            }
+
+            ResultView.Login = usuarioPermissoes.Login;
+            ResultView.PermissaoLiberacaoEspecial = usuarioPermissoes.PermissaoLiberacaoEspecial;
+            ResultView.PermiteAplicarDesconto = usuarioPermissoes.PermiteAplicarDesconto;
+            ResultView.PermiteFaturamentoRetroativo = usuarioPermissoes.PermiteFaturamentoRetroativo;
+            ResultView.Mensagem = MensagemViewHelper.SetOk();
+
+            return ResultView;
+        }
     }
 }
