@@ -133,21 +133,21 @@ namespace WebZi.Plataform.Data.Services.Localizacao
             {
                 if (Endereco.ToString().IsNullOrWhiteSpace())
                 {
-                    Endereco.Append(EnderecoCompleto.Bairro);
+                    Endereco.Append(EnderecoCompleto.BairroPtbr);
                 }
                 else
                 {
-                    Endereco.Append(", " + EnderecoCompleto.Bairro);
+                    Endereco.Append(", " + EnderecoCompleto.BairroPtbr);
                 }
             }
 
             if (Endereco.ToString().IsNullOrWhiteSpace())
             {
-                Endereco.Append(EnderecoCompleto.Municipio);
+                Endereco.Append(EnderecoCompleto.MunicipioPtbr);
             }
             else
             {
-                Endereco.Append(" - " + EnderecoCompleto.Municipio);
+                Endereco.Append(" - " + EnderecoCompleto.MunicipioPtbr);
             }
 
             Endereco.Append("/" + EnderecoCompleto.UF);

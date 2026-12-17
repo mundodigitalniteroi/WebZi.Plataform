@@ -374,7 +374,7 @@ namespace WebZi.Plataform.Data.Services.Report
                 GuiaPagamentoEstadiaReboque.DepositoEndereco = new EnderecoService(_context, _mapper)
                     .FormatarEndereco(Grv.Deposito.Endereco, Grv.Deposito.NumeroEndereco, Grv.Deposito.ComplementoEndereco);
 
-                GuiaPagamentoEstadiaReboque.DepositoMunicipio = Grv.Deposito.Endereco.Municipio?.ToTitleCase();
+                GuiaPagamentoEstadiaReboque.DepositoMunicipio = Grv.Deposito.Endereco.MunicipioPtbr?.ToTitleCase();
             }
 
             return GuiaPagamentoEstadiaReboque;

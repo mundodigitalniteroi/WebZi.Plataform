@@ -3047,9 +3047,9 @@ public class FaturamentoService
                 ClienteLogradouro = x.Cliente != null && x.Cliente.Endereco != null
                     ? x.Cliente.Endereco.Logradouro
                     : null,
-                ClienteBairro = x.Cliente != null && x.Cliente.Endereco != null ? x.Cliente.Endereco.Bairro : null,
+                ClienteBairro = x.Cliente != null && x.Cliente.Endereco != null ? x.Cliente.Endereco.BairroPtbr : null,
                 ClienteMunicipio = x.Cliente != null && x.Cliente.Endereco != null
-                    ? x.Cliente.Endereco.Municipio
+                    ? x.Cliente.Endereco.MunicipioPtbr
                     : null,
                 ClienteUF = x.Cliente != null && x.Cliente.Endereco != null ? x.Cliente.Endereco.UF : null,
                 DepositoId = x.Deposito != null ? (int?)x.Deposito.DepositoId : null,
@@ -3064,10 +3064,10 @@ public class FaturamentoService
                     ? x.Deposito.Endereco.Logradouro
                     : null,
                 DepositoBairro = x.Deposito != null && x.Deposito.Endereco != null
-                    ? x.Deposito.Endereco.Bairro
+                    ? x.Deposito.Endereco.BairroPtbr
                     : null,
                 DepositoMunicipio = x.Deposito != null && x.Deposito.Endereco != null
-                    ? x.Deposito.Endereco.Municipio
+                    ? x.Deposito.Endereco.MunicipioPtbr
                     : null,
                 DepositoUF = x.Deposito != null && x.Deposito.Endereco != null ? x.Deposito.Endereco.UF : null,
                 x.Placa,
