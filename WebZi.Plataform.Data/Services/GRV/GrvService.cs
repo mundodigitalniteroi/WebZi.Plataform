@@ -2728,7 +2728,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
             var query = _context.Grv
                 .Where(x =>
                     x.Cliente.UsuariosClientes.Any(uc => uc.UsuarioId == GrvPesquisa.IdentificadorUsuario) &&
-                    x.FaturamentoProdutoId == x.FaturamentoProdutoId && x.StatusOperacaoId != "B")
+                    x.FaturamentoProdutoId == x.FaturamentoProdutoId)
                 .AsQueryable();
 
             #region Filtros
@@ -3598,6 +3598,7 @@ namespace WebZi.Plataform.Domain.Services.GRV
                         x.StatusOperacaoId != "E" &&
                         x.StatusOperacaoId != "7" &&
                         x.StatusOperacaoId != "B" &&
+                        x.StatusOperacaoId != "C" &&
                         (
                             (!string.IsNullOrWhiteSpace(GrvPersistencia.Placa) &&
                              x.Placa == GrvPersistencia.Placa)
