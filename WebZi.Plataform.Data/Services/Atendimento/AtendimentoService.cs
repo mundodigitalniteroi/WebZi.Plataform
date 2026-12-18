@@ -2061,7 +2061,20 @@ namespace WebZi.Plataform.Data.Services.Atendimento
                     }, ct);
                 }
 
-                if (atendimento.Faturamentos != null && atendimento.Faturamentos.Any(x => x.ValorPagamento > 0))
+                await _context.SaveChangesAsync(ct);
+                await _transaction.CommitAsync(ct);
+            }
+            catch (Exception ex)
+            {
+                await _transaction.RollbackAsync(ct);
+                ResultView.Mensagem = MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao);
+                return ResultView;
+            }
+
+            if (atendimento.Faturamentos != null && atendimento.Faturamentos.Any(x => x.ValorPagamento > 0))
+            {
+                try
+                {
                     await ProcessarEmissaoNfseSaidaReparoAsync(
                         atendimento.Grv.GrvId,
                         atendimento.Grv.NumeroFormularioGrv,
@@ -2074,18 +2087,15 @@ namespace WebZi.Plataform.Data.Services.Atendimento
                         parameters.IdentificadorUsuario,
                         permitirEmissao,
                         ct);
+                }
+                catch
+                {
+                    // Erro já registrado em ProcessarEmissaoNfseSaidaReparoAsync; não falhar a saída já comitada.
+                }
+            }
 
-                await _context.SaveChangesAsync(ct);
-                await _transaction.CommitAsync(ct);
-                ResultView.Mensagem = MensagemViewHelper.SetCreateSuccess();
-                return ResultView;
-            }
-            catch (Exception ex)
-            {
-                await _transaction.RollbackAsync(ct);
-                ResultView.Mensagem = MensagemViewHelper.SetInternalServerError(MensagemPadraoEnum.ErroOperacaoPadrao);
-                return ResultView;
-            }
+            ResultView.Mensagem = MensagemViewHelper.SetCreateSuccess();
+            return ResultView;
         }
 
         public async Task<MensagemDTO> UpdateSaidaReparo(SaidaParaReparoUpdateParameters parameters,

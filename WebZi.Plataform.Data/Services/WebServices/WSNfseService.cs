@@ -501,7 +501,10 @@ public class WSNfseService
         }
         catch (Exception ex)
         {
-            ResultView.Mensagem.Erros.Add("Falha na comunicação com o serviço de emissão de NFSe.");
+            string detalheErro = ex.InnerException != null
+                ? $"{ex.Message} ({ex.InnerException.Message})"
+                : ex.Message;
+            ResultView.Mensagem.Erros.Add($"Falha na comunicação com o serviço de emissão de NFSe: {detalheErro}");
             return ResultView;
         }
 
@@ -570,7 +573,10 @@ public class WSNfseService
         }
         catch (Exception ex)
         {
-            ResultView.Mensagem.Erros.Add("Falha na comunicação com o serviço de emissão de NFSe.");
+            string detalheErro = ex.InnerException != null
+                ? $"{ex.Message} ({ex.InnerException.Message})"
+                : ex.Message;
+            ResultView.Mensagem.Erros.Add($"Falha na comunicação com o serviço de emissão de NFSe: {detalheErro}");
             return ResultView;
         }
 
