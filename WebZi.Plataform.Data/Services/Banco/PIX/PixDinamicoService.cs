@@ -170,7 +170,7 @@ namespace WebZi.Plataform.Data.Services.Banco.PIX
 
                 Merchant = new()
                 {
-                    Name = Faturamento.Atendimento.Grv.Cliente.Nome.ToUpperTrim(),
+                    Name = StringHelper.RemoveSpecialCharacters(Faturamento.Atendimento.Grv.Cliente.Nome.ToUpperTrim()),
 
                     City = Faturamento.Atendimento.Grv.Cliente.Endereco.UF
                 },
@@ -199,7 +199,7 @@ namespace WebZi.Plataform.Data.Services.Banco.PIX
                 // "https://localhost:44371/api/pix/GerarPix"
                 // PixDinamicoUrl.UrlApi
                 PixDinamicoRetorno = new HttpClientFactoryService(_httpClientFactory)
-                    .Post<PixDinamicoRetornoModel>(PixDinamicoUrl.UrlApi, PixDinamicoEnvio);
+                    .Post<PixDinamicoRetornoModel>("https://localhost:44371/api/pix/GerarPix", PixDinamicoEnvio);
             }
             catch (Exception ex)
             {
@@ -374,6 +374,13 @@ namespace WebZi.Plataform.Data.Services.Banco.PIX
             PixConsultaEnvioModel pixConsultaEnvio = new PixConsultaEnvioModel
             {
                 TransactionId = pixDinamico.TransactionId,
+
+                Merchant = new PixConsultaEnvioMerchantModel()
+                {
+                    Name = StringHelper.RemoveSpecialCharacters(Faturamento.Atendimento.Grv.Cliente.Nome.ToUpperTrim()),
+
+                    City = Faturamento.Atendimento.Grv.Cliente.Endereco.UF
+                },
 
                 Parametros = new PixConsultaEnvioParametrosModel()
                 {

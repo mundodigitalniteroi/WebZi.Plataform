@@ -438,9 +438,6 @@ namespace WebZi.Plataform.Domain.Services.GRV
                 GrvPersistencia.EnderecoLocalizacaoVeiculoReferencia.ToUpperTrim().ToNullIfEmpty();
             grv.EnderecoLocalizacaoVeiculoPontoReferencia = GrvPersistencia.EnderecoLocalizacaoVeiculoPontoReferencia
                 .ToUpperTrim().ToNullIfEmpty();
-            grv.NumeroChave = isObjeto ? null : GrvPersistencia.NumeroChave.ToUpperTrim().ToNullIfEmpty();
-            grv.EstacionamentoSetor = GrvPersistencia.EstacionamentoSetor.ToUpperTrim().ToNullIfEmpty();
-            grv.EstacionamentoNumeroVaga = GrvPersistencia.EstacionamentoNumeroVaga.ToUpperTrim().ToNullIfEmpty();
             grv.Latitude = GrvPersistencia.Latitude.ToUpperTrim().ToNullIfEmpty();
             grv.Longitude = GrvPersistencia.Longitude.ToUpperTrim().ToNullIfEmpty();
             grv.VeiculoUF = isObjeto ? null : GrvPersistencia.VeiculoUF.ToUpperTrim().ToNullIfEmpty();

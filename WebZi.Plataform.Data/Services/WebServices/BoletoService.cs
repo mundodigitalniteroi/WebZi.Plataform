@@ -338,25 +338,25 @@ namespace WebZi.Plataform.Data.Services.WebServices
 
                 cedente_digitoConta = ViewBoleto.CedenteDv,
 
-                cedente_nome = StringHelper.Normalize(ViewBoleto.CedenteNome),
+                cedente_nome = StringHelper.RemoveSpecialCharacters(ViewBoleto.CedenteNome),
 
                 cedente_nossoNumeroBoleto = ViewBoleto.CedenteNossoNumero,
 
                 numeroDocumento = ViewBoleto.NumeroDocumento,
 
-                sacado_bairro = StringHelper.Normalize(ViewBoleto.SacadoBairro),
+                sacado_bairro = StringHelper.RemoveSpecialCharacters(ViewBoleto.SacadoBairro),
 
-                sacado_cep = StringHelper.Normalize(ViewBoleto.SacadoCEP),
+                sacado_cep = StringHelper.RemoveSpecialCharacters(ViewBoleto.SacadoCEP),
 
-                sacado_cidade = StringHelper.Normalize(ViewBoleto.SacadoCidade),
+                sacado_cidade = StringHelper.RemoveSpecialCharacters(ViewBoleto.SacadoCidade),
 
                 sacado_cpfCnpj = ViewBoleto.SacadoDocumento.Trim(),
 
-                sacado_endereco = StringHelper.Normalize(ViewBoleto.SacadoEndereco),
+                sacado_endereco = StringHelper.RemoveSpecialCharacters(ViewBoleto.SacadoEndereco),
 
-                sacado_nome = StringHelper.Normalize(ViewBoleto.SacadoNome ?? string.Empty),
+                sacado_nome = StringHelper.RemoveSpecialCharacters(ViewBoleto.SacadoNome ?? string.Empty),
 
-                sacado_uf = StringHelper.Normalize(ViewBoleto.SacadoUF),
+                sacado_uf = StringHelper.RemoveSpecialCharacters(ViewBoleto.SacadoUF),
 
                 valor_boleto = ViewBoleto.ValorBoleto,
 
@@ -477,9 +477,6 @@ namespace WebZi.Plataform.Data.Services.WebServices
 
                     await _context.SaveChangesAsync(ct);
 
-                    await new BucketService(_context, _httpClientFactory)
-                        .SendFileAsync(BucketNomeTabelaOrigemEnum.Boleto, Boleto.FaturamentoBoletoId, UsuarioId,
-                            BoletoGerado.Boleto, true, "", ct);
 
                     await transaction.CommitAsync(ct);
                 }
@@ -490,7 +487,17 @@ namespace WebZi.Plataform.Data.Services.WebServices
                     throw;
                 }
             }
-
+            try
+            {
+                await new BucketService(_context, _httpClientFactory)
+                    .SendFileAsync(BucketNomeTabelaOrigemEnum.Boleto, Boleto.FaturamentoBoletoId, UsuarioId,
+                        BoletoGerado.Boleto, true, "", ct);
+            }
+            catch (Exception)
+            {
+                    ResultView.Mensagem.AvisosInformativos.Add("Problema no Cadastro da imagem do boleto");
+            }
+          
             #endregion Cadastro do Boleto e da Imagem
 
             ResultView.Identificador = linhaId;
