@@ -72,6 +72,10 @@ namespace WebZi.Plataform.Domain.DTO.Report
 
         public string ProprietarioCpf { get; set; }
 
+        public string ResponsavelNome { get; set; }
+
+        public string ResponsavelCpf { get; set; }
+
         public string UsuarioNome { get; set; }
 
         public string UsuarioMatricula { get; set; }

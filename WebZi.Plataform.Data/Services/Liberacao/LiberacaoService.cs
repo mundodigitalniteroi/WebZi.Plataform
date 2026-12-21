@@ -517,35 +517,46 @@ public class LiberacaoService
             return string.Empty;
         }
 
+        string FormatarDocumentoOuNaoInformado(string documento)
+        {
+            if (string.IsNullOrWhiteSpace(documento))
+            {
+                return "Não informado";
+            }
+
+            string digitsOnly = documento.GetNumbers() ?? string.Empty;
+            if (digitsOnly.Length == 11)
+            {
+                return DocumentHelper.FormatCPF(digitsOnly);
+            }
+
+            if (digitsOnly.Length == 14)
+            {
+                return DocumentHelper.FormatCNPJ(digitsOnly);
+            }
+
+            return documento;
+        }
+
         string respNomeCandidato = FirstNonEmpty(
-            Grv.Atendimento?.ProprietarioNome);
+            Grv.Atendimento?.ResponsavelNome);
 
         string respNome = !string.IsNullOrWhiteSpace(respNomeCandidato) ? respNomeCandidato : "Não informado";
 
         string respDocCandidato = FirstNonEmpty(
+            Grv.Atendimento?.ResponsavelDocumento);
+
+        string respDoc = FormatarDocumentoOuNaoInformado(respDocCandidato);
+
+        string propNomeCandidato = FirstNonEmpty(
+            Grv.Atendimento?.ProprietarioNome);
+
+        string propNome = !string.IsNullOrWhiteSpace(propNomeCandidato) ? propNomeCandidato : "Não informado";
+
+        string propDocCandidato = FirstNonEmpty(
             Grv.Atendimento?.ProprietarioDocumento);
 
-        string respDoc;
-        if (string.IsNullOrWhiteSpace(respDocCandidato))
-        {
-            respDoc = "Não informado";
-        }
-        else
-        {
-            string digitsOnly = respDocCandidato.GetNumbers() ?? string.Empty;
-            if (digitsOnly.Length == 11)
-            {
-                respDoc = DocumentHelper.FormatCPF(digitsOnly);
-            }
-            else if (digitsOnly.Length == 14)
-            {
-                respDoc = DocumentHelper.FormatCNPJ(digitsOnly);
-            }
-            else
-            {
-                respDoc = respDocCandidato;
-            }
-        }
+        string propDoc = FormatarDocumentoOuNaoInformado(propDocCandidato);
 
         string veicPlacaFormatada = ResultView.VeiculoPlaca;
         string veicMarcaModeloStr = ResultView.VeiculoMarcaModelo;
@@ -585,9 +596,13 @@ public class LiberacaoService
                 "conforme numeração abaixo descrita, sendo estes lacres conferidos na minha presença, nada havendo para reclamar agora ou no futuro.";
         }
 
-        ResultView.ProprietarioProcurador = respNome;
+        ResultView.ProprietarioProcurador = propNome;
 
-        ResultView.ProprietarioCpf = respDoc;
+        ResultView.ProprietarioCpf = propDoc;
+
+        ResultView.ResponsavelNome = respNome;
+
+        ResultView.ResponsavelCpf = respDoc;
 
         string estSetor = GuiaPagamentoReboqueEstadia?.EstacionamentoSetor ?? Grv.EstacionamentoSetor;
         string estVaga = GuiaPagamentoReboqueEstadia?.EstacionamentoNumeroVaga ?? Grv.EstacionamentoNumeroVaga;
@@ -953,16 +968,34 @@ public class LiberacaoService
             }
         }
 
+        string FormatarDocumento(string documento)
+        {
+            if (string.IsNullOrWhiteSpace(documento))
+            {
+                return null;
+            }
+
+            string digitsOnly = documento.GetNumbers() ?? string.Empty;
+            if (digitsOnly.Length == 11)
+            {
+                return DocumentHelper.FormatCPF(digitsOnly);
+            }
+
+            if (digitsOnly.Length == 14)
+            {
+                return DocumentHelper.FormatCNPJ(digitsOnly);
+            }
+
+            return documento.Trim();
+        }
+
         string respNome = Grv.Atendimento?.ResponsavelNome;
         string respDoc = Grv.Atendimento?.ResponsavelDocumento;
-        string docFormatado = string.Empty;
+        string respDocFormatado = FormatarDocumento(respDoc);
 
-        if (!string.IsNullOrWhiteSpace(respDoc))
-        {
-            docFormatado = respDoc.Length == 11
-                ? DocumentHelper.FormatCPF(respDoc)
-                : DocumentHelper.FormatCNPJ(respDoc);
-        }
+        string propNome = Grv.Atendimento?.ProprietarioNome;
+        string propDoc = Grv.Atendimento?.ProprietarioDocumento;
+        string propDocFormatado = FormatarDocumento(propDoc);
 
         string usuarioResponsavel = null;
         if (Grv.Atendimento?.UsuarioCadastroId != null && Grv.Atendimento.UsuarioCadastroId > 0)
@@ -1012,13 +1045,17 @@ public class LiberacaoService
 
             PessoaResponsavelLiberacao = respNome?.Trim(),
 
-            DocumentoPessoaResponsavelLiberacao = docFormatado,
+            DocumentoPessoaResponsavelLiberacao = respDocFormatado ?? string.Empty,
 
-            ResponsavelNome = respNome,
+            ResponsavelNome = respNome?.Trim(),
 
-            ResponsavelCPF = !string.IsNullOrWhiteSpace(respDoc) ? DocumentHelper.FormatCPF(respDoc) : null,
+            ResponsavelCPF = respDocFormatado,
 
             ResponsavelCNH = Grv.Atendimento?.ResponsavelCnh,
+
+            ProprietarioNome = propNome?.Trim(),
+
+            ProprietarioDocumento = propDocFormatado,
 
             FormaLiberacaoCNH = Grv.Atendimento?.FormaLiberacaoCNH,
 

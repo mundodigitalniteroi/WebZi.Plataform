@@ -50,6 +50,10 @@ namespace WebZi.Plataform.Domain.DTO.Report
 
         public string ResponsavelCNH { get; set; }
 
+        public string ProprietarioNome { get; set; }
+
+        public string ProprietarioDocumento { get; set; }
+
         public string FormaLiberacao { get; set; }
 
         public string FormaLiberacaoCNH { get; set; }
