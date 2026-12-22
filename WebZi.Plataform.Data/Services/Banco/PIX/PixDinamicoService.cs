@@ -199,7 +199,7 @@ namespace WebZi.Plataform.Data.Services.Banco.PIX
                 // "https://localhost:44371/api/pix/GerarPix"
                 // PixDinamicoUrl.UrlApi
                 PixDinamicoRetorno = new HttpClientFactoryService(_httpClientFactory)
-                    .Post<PixDinamicoRetornoModel>("https://localhost:44371/api/pix/GerarPix", PixDinamicoEnvio);
+                    .Post<PixDinamicoRetornoModel>(PixDinamicoUrl.UrlApi, PixDinamicoEnvio);
             }
             catch (Exception ex)
             {
